@@ -164,7 +164,6 @@ outlines:
       where: [["meta.zone.name ~ /^r[123]$/", -wide], /r4_flex_thumb$/]
       size: wall_width
     - { what: rectangle, where: wide, size: [wide_wall, wall_width] }
-  preview: [pcb, ^keycaps]
   switch_cutouts:
     - { what: rectangle, where: *switches, size: 14 }
   choc_v2_pin_cutouts:
@@ -177,14 +176,30 @@ outlines:
       size: [4.3, 4]
       fillet: 0.5
 
-  _battery_mark:
-    - { what: rectangle, where: ref_battery, size: [battery_x, battery_y] }
+  battery_opening:
+    - {
+        what: rectangle,
+        where: ref_battery,
+        size: [battery_x, battery_y],
+        fillet: 1,
+      }
+    # Overlap the cell opening by 1 mm to leave one continuous routed cutout.
+    - what: rectangle
+      where: ref_battery
+      size: [6, 4]
+      adjust.shift: [0, -battery_y/2-1]
+      fillet: 1
+  pcb_with_battery_opening:
+    - pcb
+    - { name: battery_opening, operation: subtract }
+  preview: [pcb_with_battery_opening, ^keycaps]
   reset_cutout:
     - what: rectangle
       where: ref_switch_reset
       size: [8.5, 6.5]
       adjust.shift: [0, 0.5]
-  case_cutouts:
+  case_cutouts_top:
+    - battery_opening
     - { what: rectangle, where: ref_mcu, size: [22.385, mcu_width+1] }
     - what: rectangle
       where: ref_battery
@@ -194,11 +209,14 @@ outlines:
       where: ref_battery
       size: [battery_x+5, 18]
       adjust.shift: [0, -5]
+  case_cutouts_bottom:
+    - battery_opening
     - what: rectangle
       where: ref_battery_connector
       size: [7.2, 12.41]
       adjust.shift: [0, 2.795]
     - reset_cutout
+  case_cutouts: [case_cutouts_top, case_cutouts_bottom]
   threaded_inserts:
     - { what: circle, where: &screws /^screw_/, radius: 1.5 }
   screw_holes:
@@ -210,8 +228,7 @@ pcbs:
   malice:
     template: kicad8 # stock template; emits the 1.6 mm design target (see README)
     outlines:
-      - { outline: pcb }
-      - { outline: _battery_mark, layer: F.SilkS }
+      - { outline: pcb_with_battery_opening }
     footprints:
       mcu:
         what: xiao_plus_smd

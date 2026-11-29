@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
 // Pad pattern adapted from the KiCad Library Contributors' Panasonic_EVQPUL_EVQPUC.
 // The case presses the actuator from the PCB's front (-Y).
+// Mirror left-to-right on the PCB so the part retains its front-to-back orientation.
 module.exports = {
   params: {
     designator: "SW",
@@ -11,16 +12,16 @@ module.exports = {
     const terminal = (number, y, net) =>
       [-2.625, 2.625].map(x => `
       (pad "${number}" smd rect (at ${x} ${y} ${p.r}) (size 1.55 1)
-        (layers "F.Cu" "F.Paste" "F.Mask") ${net})`).join("\n");
+        (layers "B.Cu" "B.Paste" "B.Mask") ${net})`).join("\n");
     return `
-      (footprint "Panasonic_EVQPUC02K" (layer "F.Cu") ${p.at}
-        (fp_text reference "${p.ref}" (at 0 0) (layer "F.Fab") ${p.ref_hide}
+      (footprint "Panasonic_EVQPUC02K" (layer "B.Cu") ${p.at}
+        (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
           (effects (font (size 0.6 0.6) (thickness 0.1))))
         (attr smd)
         (fp_rect (start -2.35 -1.75) (end 2.35 1.75)
-          (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+          (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
         (fp_rect (start -1.3 -2.75) (end 1.3 -1.75)
-          (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+          (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
         (pad "" np_thru_hole circle (at 0 -1.375) (size 0.75 0.75)
           (drill 0.75) (layers "*.Cu" "*.Mask"))
         (pad "" np_thru_hole circle (at 0 1.375) (size 0.75 0.75)
@@ -28,7 +29,7 @@ module.exports = {
         ${terminal(1, -0.85, p.reset)}
         ${terminal(2, 0.85, p.ground)}
         (model "\${KICAD10_3DMODEL_DIR}/Button_Switch_SMD.3dshapes/Panasonic_EVQPUL_EVQPUC.step"
-          (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))
+          (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 180)))
       )`;
   },
 };
