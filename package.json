@@ -1,0 +1,10 @@
+{
+  "name": "malice",
+  "private": true,
+  "scripts": {
+    "build": "ergogen ergogen --output build/ergogen --debug && node scripts/set-pcb-thickness.js"
+  },
+  "devDependencies": {
+    "ergogen": "4.2.1"
+  }
+}
