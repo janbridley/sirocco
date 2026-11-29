@@ -1,0 +1,348 @@
+meta:
+  engine: 4.2.1
+
+units:
+  $default_width: u
+  $default_height: u
+  $default_autobind: 0
+  splay: 3.5
+  center_gap: 0.75u
+  wide_key: 1.25u
+  wide_spread: (u+wide_key)/2
+  cap_gap: 0.6
+  wall_clearance: 1
+  cap_width: u-cap_gap
+  wide_cap: wide_key-cap_gap
+  wall_width: cap_width+2wall_clearance
+  wide_wall: wide_cap+2wall_clearance
+  flex_cap: 19.5
+  case_clearance: 0.5
+  mounting_diameter: 2.2 # PCB screw clearance, shared by holes and edge notches
+  # 301230 cell plus fit clearance
+  battery_x: 12.5+0.8
+  battery_y: 31.5+0.8
+
+  # PCB data from the outer key walls, MCU, reset switch, and rear center screw.
+  pcb_front: wall_width/2+3 # ledge for the reset switch
+  pcb_corner: 1.25
+  mcu_edge_clearance: 0.35 # copper clearance at the rear shoulder
+  mcu_y: 56.7
+  mcu_width: 18.542
+  usb_reach: 12.0755 # from the XIAO footprint origin to the outer face of its USB port
+  pcb_shoulder: mcu_y+mcu_width/2+mcu_edge_clearance
+  rear_screw_y: 76.949
+  rear_tip: rear_screw_y+2.5 # material beyond the center screw axis
+
+  # Rear arcs fitted to the production outline.
+  shoulder_land: 7.5
+  shoulder_radius: 277
+  center_radius: 52
+  center_join: u/2
+  rear_angle: asin(center_join/center_radius)
+  rear_join_y: rear_tip-center_radius*(1-cos(rear_angle))
+  shoulder_x: pcb_corner-wide_wall/2
+  land_x: shoulder_x+shoulder_land
+  bend_mid_x: land_x+shoulder_radius*sin(rear_angle/2)
+  bend_mid_y: pcb_shoulder+shoulder_radius*(1-cos(rear_angle/2))
+  bend_end_x: land_x+shoulder_radius*sin(rear_angle)
+  bend_end_y: pcb_shoulder+shoulder_radius*(1-cos(rear_angle))
+
+templates:
+  alpha_row:
+    $params: [OUTER, SECOND, THIRD, FOURTH, INNER]
+    columns:
+      OUTER.key:
+        column_net: C1
+        mirror.column_net: C10
+        diode_peer: SECOND
+      SECOND.key:
+        column_net: C2
+        mirror.column_net: C9
+        splay: -splay
+        diode_peer: mirror_OUTER
+      THIRD.key:
+        column_net: C3
+        mirror.column_net: C8
+        splay: -splay
+        diode_peer: FOURTH
+      FOURTH.key:
+        column_net: C4
+        mirror.column_net: C7
+        splay: -splay
+        diode_peer: mirror_THIRD
+      INNER.key:
+        column_net: C5
+        mirror.column_net: C6
+        diode_peer: mirror_INNER
+  wide_alpha_row:
+    $extends: templates.alpha_row
+    columns.OUTER.key:
+      width: wide_key
+      tags: wide
+    columns.SECOND.key.spread: wide_spread
+
+points:
+  key.origin: [-0.5u, -0.5u]
+  zones:
+    r1:
+      $extends: templates.wide_alpha_row
+      $args: [q, w, e, r, t]
+      mirror: { ref: r1_t_top, shift: [u/2, u/2], distance: center_gap }
+      rows.top.row_net: R1
+    ref_center.anchor.aggregate.parts: [r1_q_top, mirror_r1_q_top]
+    r2:
+      $extends: templates.wide_alpha_row
+      $args: [a, s, d, f, g]
+      anchor: { ref: r1_q_top, shift: [0, -u] }
+      mirror: &center_axis { ref: ref_center }
+      rows.home.row_net: R2
+    r3:
+      $extends: templates.alpha_row
+      $args: [z, x, c, v, b]
+      anchor: { ref: r1_q_top, shift: [(u-wide_key)/2, -2u] }
+      mirror: *center_axis
+      rows.bottom.row_net: R3
+      columns.SECOND.key.splay: -0.5splay
+      columns.THIRD.key.splay: -1.25splay
+      columns.FOURTH.key.splay: -1.25splay
+    r4:
+      anchor: { ref: r2_f_home, shift: [-u-1.93, -2u-3.05] }
+      mirror: *center_axis
+      rows.thumb.row_net: R4
+      columns:
+        flex.key:
+          column_net: C3
+          mirror.column_net: C8
+          tags: flex
+          diode_peer: base
+        base.key:
+          column_net: C4
+          mirror.column_net: C7
+          spread: u+4.25
+          diode_peer: mirror_flex
+        ext.key:
+          column_net: C5
+          mirror.column_net: C6
+          width: wide_key
+          spread: wide_spread
+          tags: wide
+          diode_peer: mirror_ext
+
+    ref_mcu.anchor: { ref: r1_q_top, shift: [usb_reach-wide_wall/2, -mcu_y] }
+    ref_battery.anchor: { ref: ref_center, shift: [0, -45] }
+    ref_battery_connector.anchor: { ref: ref_center, shift: [0, -70] }
+    ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-1.55] }
+    screw_top_left.anchor: { ref: ref_center, shift: [-100.9241, 12.6] }
+    screw_top_center.anchor: { ref: ref_center, shift: [0, 5.5] }
+    screw_top_right.anchor: { ref: ref_center, shift: [100.9241, 12.6] }
+    screw_bottom_left.anchor: { ref: ref_center, shift: [-80, -64.5] }
+    screw_bottom_center.anchor: { ref: ref_center, shift: [0, -rear_screw_y] }
+    screw_bottom_right.anchor: { ref: ref_center, shift: [80, -64.5] }
+
+outlines:
+  _pcb_perimeter:
+    - what: polygon
+      fillet: pcb_corner
+      points:
+        - { ref: &outer_left r1_q_top, shift: [-wide_wall/2, pcb_front] }
+        - ref: &outer_right mirror_r1_q_top
+          shift: [-wide_wall/2, pcb_front]
+        - { ref: *outer_right, shift: [-wide_wall/2, -pcb_shoulder] }
+        - { ref: *outer_left, shift: [-wide_wall/2, -pcb_shoulder] }
+    - what: path
+      segments:
+        - type: line
+          points:
+            - { ref: *outer_left, shift: [shoulder_x, pcb_corner-pcb_shoulder] }
+            - { ref: *outer_left, shift: [shoulder_x, -pcb_shoulder] }
+            - { ref: *outer_left, shift: [land_x, -pcb_shoulder] }
+        - type: arc
+          points:
+            - { ref: *outer_left, shift: [bend_mid_x, -bend_mid_y] }
+            - { ref: *outer_left, shift: [bend_end_x, -bend_end_y] }
+        - type: line
+          points:
+            - { ref: &center ref_center, shift: [-center_join, -rear_join_y] }
+        - type: arc
+          points:
+            - { ref: *center, shift: [0, -rear_tip] }
+            - { ref: *center, shift: [center_join, -rear_join_y] }
+        - type: line
+          points:
+            - { ref: *outer_right, shift: [bend_end_x, -bend_end_y] }
+        - type: arc
+          points:
+            - { ref: *outer_right, shift: [bend_mid_x, -bend_mid_y] }
+            - { ref: *outer_right, shift: [land_x, -pcb_shoulder] }
+        - type: line
+          points:
+            - { ref: *outer_right, shift: [shoulder_x, -pcb_shoulder] }
+            - ref: *outer_right
+              shift: [shoulder_x, pcb_corner-pcb_shoulder]
+
+  pcb:
+    - _pcb_perimeter
+    # The outer front screws overlap the edge. Route these as unplated notches.
+    - what: circle
+      where: /^screw_top_(left|right)$/
+      radius: mounting_diameter/2
+      operation: subtract
+
+  _case_blank:
+    - what: rectangle
+      where.aggregate.parts: [r2_f_home, mirror_r2_f_home]
+      size: [240, 105]
+      adjust.shift: [0, -8]
+  top_case_gap:
+    - { name: _case_blank, expand: case_clearance, joints: pointy }
+  top_case_outer:
+    - what: rectangle
+      where.aggregate.parts: [r2_g_home, mirror_r2_g_home]
+      size: [10u+wall_width+7, 2u+wall_width+6.5]
+      adjust.shift: [0, 3.25]
+    - what: rectangle
+      where.aggregate.parts: [r4_base_thumb, mirror_r4_base_thumb]
+      size: [10u+wall_width+7, wall_width+1]
+    - what: rectangle
+      where.aggregate.parts: [r4_ext_thumb, mirror_r4_ext_thumb]
+      size: [2u-cap_gap-0.5, u-cap_gap-0.5]
+  case_top: [_case_blank, ^top_case_outer]
+
+  keycaps:
+    - what: rectangle
+      where: &regular [[&switches "meta.row_net ~ /^R/", -wide, -flex]]
+      size: cap_width
+    - { what: rectangle, where: wide, size: [wide_cap, cap_width] }
+    - { what: rectangle, where: flex, size: flex_cap }
+  key_walls:
+    - { what: rectangle, where: flex, size: flex_cap }
+    - what: rectangle
+      where: [["meta.zone.name ~ /^r[123]$/", -wide]]
+      size: wall_width
+    - { what: rectangle, where: wide, size: [wide_wall, wall_width] }
+  preview: [pcb, ^keycaps]
+  switch_cutouts:
+    - { what: rectangle, where: *switches, size: 14 }
+  choc_v2_pin_cutouts:
+    - { what: circle, where: *switches, radius: 2.8 }
+  hotswap_locations:
+    - { what: circle, where: *switches, radius: 1, adjust.shift: [0, 5.9] }
+  diode_cutouts:
+    - what: rectangle
+      where: &diodes "meta.column_net ~ /^C[135]$/"
+      adjust.shift: &diode_shift [5, -5]
+      size: &diode_cutout [4.3, 4]
+      fillet: 0.5
+  diode_cutouts_mirror:
+    - what: rectangle
+      where: &diodes_mirror "meta.column_net ~ /^C[79]$/"
+      adjust.shift: &diode_mirror_shift [-5, -5]
+      size: *diode_cutout
+      fillet: 0.5
+
+  _battery_mark:
+    - { what: rectangle, where: ref_battery, size: [battery_x, battery_y] }
+  reset_cutout:
+    - what: rectangle
+      where: ref_switch_reset
+      size: [8.5, 6.5]
+      adjust.shift: [0, 0.5]
+  case_cutouts:
+    - { what: rectangle, where: ref_mcu, size: [22.385, mcu_width+1] }
+    - what: rectangle
+      where: ref_battery
+      size: [battery_x, battery_y+1]
+      adjust.shift: [0, 0.5]
+    - what: rectangle
+      where: ref_battery
+      size: [battery_x+5, 18]
+      adjust.shift: [0, -5]
+    - what: rectangle
+      where: ref_battery_connector
+      size: [7.2, 12.41]
+      adjust.shift: [0, 2.795]
+    - reset_cutout
+  threaded_inserts:
+    - { what: circle, where: &screws /^screw_/, radius: 1.5 }
+  screw_holes:
+    - { what: circle, where: *screws, radius: 1.225 }
+  screw_heads:
+    - { what: circle, where: *screws, radius: 2.25 }
+
+pcbs:
+  heatwave:
+    template: heatwave
+    params: &board_params { thickness: 1.2 } # matches thickness_pcb in params
+    outlines:
+      - { outline: pcb }
+      - { outline: _battery_mark, layer: F.SilkS }
+    footprints:
+      mcu:
+        what: xiao_plus_smd
+        where: ref_mcu
+        adjust.rotate: 90
+        params:
+          P1: R1
+          P15: R2
+          P2: R3
+          P16: R4
+          P11: C1
+          P23: C2
+          P10: C3
+          P22: C4
+          P9: C5
+          P21: C6
+          P8: C7
+          P3: C8
+          P4: C9
+          P5: C10
+      switch_flex:
+        what: sw_choc
+        where: flex
+        params: &switch_nets { from: "{{column_net}}", to: "{{colrow}}" }
+      switches_1u:
+        {
+          what: sw_choc,
+          where: *regular,
+          params: { <<: *switch_nets, keycap_model: home_1u },
+        }
+      switches_125u:
+        {
+          what: sw_choc,
+          where: wide,
+          params: { <<: *switch_nets, keycap_model: home_1.25u },
+        }
+      diodes:
+        what: diode_sot23
+        where: *diodes
+        adjust: { shift: *diode_shift, rotate: 180 }
+        params: &diode_lands
+          side: B
+          from1: "{{colrow}}"
+          from2: "{{diode_peer}}_{{row}}"
+          to: "{{row_net}}"
+          pad_width: 0.6
+          pad_height: 0.8
+      diodes_mirror:
+        what: diode_sot23
+        where: *diodes_mirror
+        adjust: { shift: *diode_mirror_shift, rotate: 180 }
+        params: *diode_lands
+      switch_reset: { what: reset_button, where: ref_switch_reset }
+      battery_connector:
+        what: conn_molex_pico_front
+        where: ref_battery_connector
+        adjust.rotate: 180
+        params.pad_1: BAT+
+      m2_screws:
+        what: screw_hole
+        where: /^screw_(top_center|bottom_.*)$/
+        params: { drill: mounting_diameter, size: mounting_diameter }
+
+  hotswap_cuts:
+    template: heatwave
+    params: *board_params
+    outlines:
+      - { outline: pcb }
+    footprints:
+      hotswap: { what: hotswap_v2_cutout, where: *switches }
