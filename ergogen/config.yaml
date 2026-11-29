@@ -11,6 +11,10 @@ units:
   wide_spread: (u+wide_key)/2
   cap_gap: 0.6
   wall_clearance: 1
+  mbk_width: 17.5
+  mbk_height: 16.5
+  socket_x: 2.512886
+  socket_y: 4.871135
   cap_width: u-cap_gap
   wide_cap: wide_key-cap_gap
   wall_width: cap_width+2wall_clearance
@@ -24,7 +28,7 @@ units:
   # PCB data from the outer key walls, MCU, reset switch, and rear center screw.
   pcb_front: wall_width/2+3 # ledge for the reset switch
   pcb_corner: 1.25
-  front_screw_y: pcb_front-2.5 # leave material around the two outer mounting holes
+  front_screw_y: pcb_front-2.2 # leave material around the two outer mounting holes
   rear_extension: 2.5 # board material beyond the MCU shoulder and the rear screw head
   mcu_edge_clearance: 0.70 # copper clearance at the rear shoulder
   mcu_y: 56.7
@@ -118,11 +122,12 @@ points:
     ref_battery.anchor: { ref: ref_center, shift: [0, -45] }
     ref_battery_connector.anchor: { ref: ref_center, shift: [0, -70] }
     ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-2.05] }
+    # Both sockets extend farther to the right, including on the mirrored half.
     screw_top_left.anchor:
-      { ref: ref_center, shift: [-100.9241, front_screw_y] }
+      { ref: r1_q_top, shift: [-7.25, front_screw_y], resist: true }
     screw_top_center.anchor: { ref: ref_center, shift: [0, 5.5] }
     screw_top_right.anchor:
-      { ref: ref_center, shift: [100.9241, front_screw_y] }
+      { ref: mirror_r1_q_top, shift: [-7.25, front_screw_y], resist: true }
     screw_bottom_left.anchor: { ref: ref_center, shift: [-80, -64.5] }
     screw_bottom_center.anchor: { ref: ref_center, shift: [0, -rear_screw_y] }
     screw_bottom_right.anchor: { ref: ref_center, shift: [80, -64.5] }
@@ -148,9 +153,8 @@ outlines:
 
   keycaps:
     - what: rectangle
-      where: [[&switches "meta.row_net ~ /^R/", -wide]]
-      size: cap_width
-    - { what: rectangle, where: wide, size: [wide_cap, cap_width] }
+      where: &switches "meta.row_net ~ /^R/"
+      size: [mbk_width, mbk_height]
   key_walls:
     - what: rectangle
       where: [["meta.zone.name ~ /^r[123]$/", -wide], /r4_flex_thumb$/]
@@ -158,8 +162,16 @@ outlines:
     - { what: rectangle, where: wide, size: [wide_wall, wall_width] }
   switch_cutouts:
     - { what: rectangle, where: *switches, size: 14 }
-  choc_v2_pin_cutouts:
-    - { what: circle, where: *switches, radius: 2.8 }
+  choc_v1_pin_cutouts:
+    - { what: circle, where: *switches, radius: 2 }
+    - { what: circle, where: *switches, radius: 1.2, adjust: { shift: [-5.5, 0], resist: true } }
+    - { what: circle, where: *switches, radius: 1.2, adjust: { shift: [5.5, 0], resist: true } }
+  socket_cutouts:
+    - what: rectangle
+      where: *switches
+      size: [14.9, 8.6]
+      adjust: { shift: [2.5, 4.695], resist: true }
+      fillet: 0.5
   diode_cutouts:
     - what: rectangle
       where: *switches
@@ -242,9 +254,14 @@ pcbs:
           P4: C9
           P5: C10
       switches:
-        what: choc_v2_solder
+        what: choc_v1_hotswap
         where: *switches
-        params: { from: "{{column_net}}", to: "{{colrow}}" }
+        adjust: { shift: [socket_x, socket_y], resist: true }
+        params:
+          socket_x: socket_x
+          socket_y: socket_y
+          from: "{{column_net}}"
+          to: "{{colrow}}"
       diodes:
         what: diode_sod123
         where: *switches

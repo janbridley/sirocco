@@ -1,0 +1,40 @@
+// Kailh PG1350 and CPG135001S30, viewed from the top of the PCB.
+module.exports = {
+  params: {
+    designator: "SW",
+    from: undefined,
+    to: undefined,
+    socket_x: 0,
+    socket_y: 0,
+  },
+  body: p => {
+    // Ergogen places the footprint at the socket's assembly centroid.
+    const at = (x, y) => `(at ${x - p.socket_x} ${y + p.socket_y} ${p.r})`;
+    const hole = (x, y, diameter) => `
+      (pad "" np_thru_hole circle ${at(x, y)} (size ${diameter} ${diameter})
+        (drill ${diameter}) (layers "*.Cu" "*.Mask"))`;
+    const land = (number, x, y, width, net) => `
+      (pad "${number}" smd rect ${at(x, y)} (size ${width} 2.6)
+        (layers "B.Cu" "B.Paste" "B.Mask") ${net})`;
+    return `
+      (footprint "CPG135001S30_Choc_V1" (layer "B.Cu") ${p.at}
+        (attr smd)
+        (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
+          (effects (font (size 0.8 0.8) (thickness 0.12)) (justify mirror)))
+        (fp_text value "CPG135001S30" (at 0 0) (layer "B.Fab") hide
+          (effects (font (size 0.8 0.8) (thickness 0.12)) (justify mirror)))
+        (property "LCSC" "C5333465" (at 0 0) (layer "B.Fab") (hide yes)
+          (effects (font (size 0.8 0.8) (thickness 0.12)) (justify mirror)))
+        (fp_rect (start ${-7.5 - p.socket_x} ${-7.5 + p.socket_y})
+          (end ${7.5 - p.socket_x} ${7.5 + p.socket_y})
+          (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+        ${hole(0, 0, 3.4)}
+        ${hole(-5.5, 0, 1.9)}
+        ${hole(5.5, 0, 1.9)}
+        ${hole(0, -5.95, 3)}
+        ${hole(5, -3.75, 3)}
+        ${land(1, 8.175, -3.75, 2.4, p.from)}
+        ${land(2, -3.275, -5.95, 2.6, p.to)}
+      )`;
+  },
+};
