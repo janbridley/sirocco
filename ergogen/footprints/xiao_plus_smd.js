@@ -31,6 +31,8 @@ module.exports = {
         ${options} ${p[`P${number}`].name ? p[`P${number}`] : ""})`;
     const radius = "(roundrect_rratio 0.1)";
     const chamfer = `${radius} (chamfer_ratio 0.35) (chamfer top_left bottom_left)`;
+    // Center Seeed's STEP castellation grid on the footprint's land grid.
+    const modelOffset = "6.1114 -1.7407 0.25";
     return `
       (footprint "XIAO_nRF52840_Plus_SMD" (layer "F.Cu") ${p.at}
         (fp_text reference "${p.ref}" (at 0 0) (layer "F.Fab") ${p.ref_hide}
@@ -56,7 +58,7 @@ module.exports = {
         ${pad(28, -5.517823, -0.993988, 90, 2.5, 1.1, "roundrect", radius)}
         ${pad(29, -5.517823, 1.006012, 90, 2.5, 1.1, "roundrect", radius)}
         (model "\${KIPRJMOD}/XIAO-nRF52840.step"
-          (offset (xyz 7.62 0 0)) (scale (xyz 1 1 1)) (rotate (xyz -90 0 -90)))
+          (offset (xyz ${modelOffset})) (scale (xyz 1 1 1)) (rotate (xyz -90 0 -90)))
       )`;
   },
 };
