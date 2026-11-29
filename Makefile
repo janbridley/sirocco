@@ -1,8 +1,16 @@
 .PHONY: build
-build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/781710002.stp
+build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/781710002.stp build/models/HS_CPG135001S30_Choc.step
 	npm run build
 	cp build/models/XIAO-nRF52840.step build/ergogen/pcbs/XIAO-nRF52840.step
 	cp build/models/781710002.stp build/ergogen/pcbs/781710002.stp
+	cp build/models/HS_CPG135001S30_Choc.step build/ergogen/pcbs/HS_CPG135001S30_Choc.step
+
+build/models/HS_CPG135001S30_Choc.step: Makefile
+	mkdir -p build/models
+	@set -eu; tmp="$@.tmp"; trap 'rm -f "$$tmp"' EXIT; \
+	  curl -fsSL --max-time 60 'https://raw.githubusercontent.com/ebastler/marbastlib/6b0a9a73f579e377816d60b58eac2b3252de7868/3dmodels/HS_CPG135001S30_Choc.step' -o "$$tmp"; \
+	  printf '%s  %s\n' 8c0f065c9a1ffc0efdfff52c517ef3142ffbc9f08e5ed23f0d4d7fc12ccca845 "$$tmp" | shasum -a 256 -c; \
+	  mv "$$tmp" "$@"
 
 build/models/781710002.stp: Makefile
 	mkdir -p build/models

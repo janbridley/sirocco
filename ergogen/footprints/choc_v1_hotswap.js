@@ -16,6 +16,8 @@ module.exports = {
     const land = (number, x, y, width, net) => `
       (pad "${number}" smd rect ${at(x, y)} (size ${width} 2.6)
         (layers "B.Cu" "B.Paste" "B.Mask") ${net})`;
+    // Register the STEP bosses to the contact drills and seat its terminals on bottom copper.
+    const modelOffset = `${10 - p.socket_x} ${p.socket_y - 5.95} 0.1`;
     return `
       (footprint "CPG135001S30_Choc_V1" (layer "B.Cu") ${p.at}
         (attr smd)
@@ -35,6 +37,8 @@ module.exports = {
         ${hole(5, -3.75, 3)}
         ${land(1, 8.175, -3.75, 2.4, p.from)}
         ${land(2, -3.275, -5.95, 2.6, p.to)}
+        (model "\${KIPRJMOD}/HS_CPG135001S30_Choc.step"
+          (offset (xyz ${modelOffset})) (scale (xyz 1 1 1)) (rotate (xyz 90 0 0)))
       )`;
   },
 };
