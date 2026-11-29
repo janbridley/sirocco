@@ -2,13 +2,13 @@ meta:
   engine: 4.2.1
 
 units:
-  $default_width: u
-  $default_height: u
+  $default_width: cx
+  $default_height: cy
   $default_autobind: 0
   splay: 3.5
   center_gap: 0.75u
-  wide_key: 1.25u
-  wide_spread: (u+wide_key)/2
+  wide_key: 1.25cx
+  wide_spread: (cx+wide_key)/2
   cap_gap: 0.6
   wall_clearance: 1
   mbk_width: 17.5
@@ -26,9 +26,10 @@ units:
   battery_y: 31.5+0.8
 
   # PCB data from the outer key walls, MCU, reset switch, and rear center screw.
+  pcb_side: wide_wall/2+2.1 # side setback for the staggered bottom-row socket
   pcb_front: wall_width/2+3 # ledge for the reset switch
   pcb_corner: 1.25
-  front_screw_y: pcb_front-2.2 # leave material around the two outer mounting holes
+  front_screw_y: pcb_front-2.5 # leave a rim around the two outer screw heads
   rear_extension: 2.5 # board material beyond the MCU shoulder and the rear screw head
   mcu_edge_clearance: 0.70 # copper clearance at the rear shoulder
   mcu_y: 56.7
@@ -49,6 +50,7 @@ units:
 templates:
   alpha_row:
     $params: [OUTER, SECOND, THIRD, FOURTH, INNER]
+    key.spread: cx
     columns:
       OUTER.key:
         column_net: C1
@@ -76,24 +78,25 @@ templates:
     columns.SECOND.key.spread: wide_spread
 
 points:
-  key.origin: [-0.5u, -0.5u]
+  key.origin: [-cx/2, -cy/2]
   zones:
     r1:
       $extends: templates.wide_alpha_row
       $args: [q, w, e, r, t]
-      mirror: { ref: r1_t_top, shift: [u/2, u/2], distance: center_gap }
+      mirror: { ref: r1_t_top, shift: [cx/2, cy/2], distance: center_gap }
       rows.top.row_net: R1
     ref_center.anchor.aggregate.parts: [r1_q_top, mirror_r1_q_top]
     r2:
       $extends: templates.wide_alpha_row
       $args: [a, s, d, f, g]
-      anchor: { ref: r1_q_top, shift: [0, -u] }
+      # Outward stagger gives the splayed MBK corners clearance at 17 mm row pitch.
+      anchor: { ref: r1_q_top, shift: [-0.25, -cy] }
       mirror: &center_axis { ref: ref_center }
       rows.home.row_net: R2
     r3:
       $extends: templates.alpha_row
       $args: [z, x, c, v, b]
-      anchor: { ref: r1_q_top, shift: [(u-wide_key)/2, -2u] }
+      anchor: { ref: r1_q_top, shift: [(cx-wide_key)/2-1.5, -2cy] }
       mirror: *center_axis
       rows.bottom.row_net: R3
       columns.SECOND.key.splay: -0.5splay
@@ -118,7 +121,7 @@ points:
           spread: wide_spread
           tags: wide
 
-    ref_mcu.anchor: { ref: r1_q_top, shift: [usb_reach-wide_wall/2, -mcu_y] }
+    ref_mcu.anchor: { ref: r1_q_top, shift: [usb_reach-pcb_side, -mcu_y] }
     ref_battery.anchor: { ref: ref_center, shift: [0, -45] }
     ref_battery_connector.anchor: { ref: ref_center, shift: [0, -70] }
     ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-2.05] }
@@ -137,9 +140,9 @@ outlines:
     - what: polygon
       fillet: pcb_corner
       points:
-        - { ref: r1_q_top, shift: [-wide_wall/2, pcb_front] }
-        - { ref: mirror_r1_q_top, shift: [-wide_wall/2, pcb_front] }
-        - { ref: mirror_r1_q_top, shift: [-wide_wall/2, -pcb_shoulder] }
+        - { ref: r1_q_top, shift: [-pcb_side, pcb_front] }
+        - { ref: mirror_r1_q_top, shift: [-pcb_side, pcb_front] }
+        - { ref: mirror_r1_q_top, shift: [-pcb_side, -pcb_shoulder] }
         - { ref: mirror_r1_q_top, shift: [mid_x, -mid_y] }
         - { ref: mirror_r1_q_top, shift: [slope_x, -slope_y] }
         - { ref: ref_center, shift: [center_join, -rear_join_y] }
@@ -147,7 +150,7 @@ outlines:
         - { ref: ref_center, shift: [-center_join, -rear_join_y] }
         - { ref: r1_q_top, shift: [slope_x, -slope_y] }
         - { ref: r1_q_top, shift: [mid_x, -mid_y] }
-        - { ref: r1_q_top, shift: [-wide_wall/2, -pcb_shoulder] }
+        - { ref: r1_q_top, shift: [-pcb_side, -pcb_shoulder] }
   top_case_gap: # the PCB outline plus the case clearance
     - { name: pcb, expand: case_clearance, joints: pointy }
 
