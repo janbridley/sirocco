@@ -270,8 +270,8 @@ outlines:
     - { what: circle, where: *screws, radius: 2.25 }
 
 pcbs:
-  heatwave:
-    template: heatwave
+  malice:
+    template: malice
     params: &board_params { thickness: 1.2 } # matches thickness_pcb in params
     outlines:
       - { outline: pcb }
@@ -340,7 +340,7 @@ pcbs:
         params: { drill: mounting_diameter, size: mounting_diameter }
 
   hotswap_cuts:
-    template: heatwave
+    template: malice
     params: *board_params
     outlines:
       - { outline: pcb }
