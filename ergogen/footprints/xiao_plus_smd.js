@@ -55,6 +55,8 @@ module.exports = {
     }
         ${pad(28, -5.517823, -0.993988, 90, 2.5, 1.1, "roundrect", radius)}
         ${pad(29, -5.517823, 1.006012, 90, 2.5, 1.1, "roundrect", radius)}
+        (model "\${KIPRJMOD}/XIAO-nRF52840.step"
+          (offset (xyz 7.62 0 0)) (scale (xyz 1 1 1)) (rotate (xyz -90 0 -90)))
       )`;
   },
 };
