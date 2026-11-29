@@ -27,6 +27,8 @@ module.exports = {
           (drill 0.75) (layers "*.Cu" "*.Mask"))
         ${terminal(1, -0.85, p.reset)}
         ${terminal(2, 0.85, p.ground)}
+        (model "\${KICAD10_3DMODEL_DIR}/Button_Switch_SMD.3dshapes/Panasonic_EVQPUL_EVQPUC.step"
+          (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))
       )`;
   },
 };
