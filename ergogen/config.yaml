@@ -15,7 +15,6 @@ units:
   wide_cap: wide_key-cap_gap
   wall_width: cap_width+2wall_clearance
   wide_wall: wide_cap+2wall_clearance
-  flex_cap: 19.5
   case_clearance: 0.5
   mounting_diameter: 2.2 # PCB screw clearance, shared by holes and edge notches
   # 301230 cell plus fit clearance
@@ -113,7 +112,6 @@ points:
         flex.key:
           column_net: C3
           mirror.column_net: C8
-          tags: flex
           diode_peer: base
         base.key:
           column_net: C4
@@ -210,14 +208,12 @@ outlines:
 
   keycaps:
     - what: rectangle
-      where: &regular [[&switches "meta.row_net ~ /^R/", -wide, -flex]]
+      where: [[&switches "meta.row_net ~ /^R/", -wide]]
       size: cap_width
     - { what: rectangle, where: wide, size: [wide_cap, cap_width] }
-    - { what: rectangle, where: flex, size: flex_cap }
   key_walls:
-    - { what: rectangle, where: flex, size: flex_cap }
     - what: rectangle
-      where: [["meta.zone.name ~ /^r[123]$/", -wide]]
+      where: [["meta.zone.name ~ /^r[123]$/", -wide], /r4_flex_thumb$/]
       size: wall_width
     - { what: rectangle, where: wide, size: [wide_wall, wall_width] }
   preview: [pcb, ^keycaps]
@@ -271,8 +267,7 @@ outlines:
 
 pcbs:
   malice:
-    template: malice
-    params: &board_params { thickness: 1.2 } # matches thickness_pcb in params
+    template: kicad8 # The stock template emits 1.6 mm. The design target is 1.2 mm.
     outlines:
       - { outline: pcb }
       - { outline: _battery_mark, layer: F.SilkS }
@@ -296,22 +291,10 @@ pcbs:
           P3: C8
           P4: C9
           P5: C10
-      switch_flex:
-        what: sw_choc
-        where: flex
-        params: &switch_nets { from: "{{column_net}}", to: "{{colrow}}" }
-      switches_1u:
-        {
-          what: sw_choc,
-          where: *regular,
-          params: { <<: *switch_nets, keycap_model: home_1u },
-        }
-      switches_125u:
-        {
-          what: sw_choc,
-          where: wide,
-          params: { <<: *switch_nets, keycap_model: home_1.25u },
-        }
+      switches:
+        what: choc_v2_solder
+        where: *switches
+        params: { from: "{{column_net}}", to: "{{colrow}}" }
       diodes:
         what: diode_sot23
         where: *diodes
@@ -338,11 +321,3 @@ pcbs:
         what: screw_hole
         where: /^screw_(top_center|bottom_.*)$/
         params: { drill: mounting_diameter, size: mounting_diameter }
-
-  hotswap_cuts:
-    template: malice
-    params: *board_params
-    outlines:
-      - { outline: pcb }
-    footprints:
-      hotswap: { what: hotswap_v2_cutout, where: *switches }
