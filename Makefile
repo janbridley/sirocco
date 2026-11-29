@@ -1,7 +1,15 @@
 .PHONY: build
-build: node_modules/.installed build/models/XIAO-nRF52840.step
+build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/781710002.stp
 	npm run build
 	cp build/models/XIAO-nRF52840.step build/ergogen/pcbs/XIAO-nRF52840.step
+	cp build/models/781710002.stp build/ergogen/pcbs/781710002.stp
+
+build/models/781710002.stp:
+	mkdir -p build/models
+	@set -eu; tmp="$@.tmp"; trap 'rm -f "$$tmp"' EXIT; \
+	  curl -fsSL --max-time 60 'https://raw.githubusercontent.com/AcheronProject/acheron_3D/4d9d420dfb02e4c7346ce7c05ca6e1c95a868e05/781710002.stp' -o "$$tmp"; \
+	  printf '%s  %s\n' a90e7a38784a4b534a8b7a24266368674929caad684a39d09bb4cbe64e9a7524 "$$tmp" | shasum -a 256 -c; \
+	  mv "$$tmp" "$@"
 
 build/models/XIAO-nRF52840.step: Makefile
 	mkdir -p build/models

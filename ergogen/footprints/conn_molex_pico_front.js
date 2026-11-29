@@ -22,6 +22,8 @@ module.exports = {
         ${pad(2, 0.6, -1.875, 0.6, 0.85, p.pad_2)}
         ${pad("MP", -1.75, 1.9, 0.7, 0.8)}
         ${pad("MP", 1.75, 1.9, 0.7, 0.8)}
+        (model "\${KIPRJMOD}/781710002.stp"
+          (offset (xyz 0.58 -2.3 0.24)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))
       )`;
   },
 };
