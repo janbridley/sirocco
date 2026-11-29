@@ -25,7 +25,7 @@ units:
   pcb_front: wall_width/2+3 # ledge for the reset switch
   pcb_corner: 1.25
   front_screw_y: pcb_front-2.5 # leave material around the two outer mounting holes
-  rear_extension: 2.5 # extend the rear profile past the thumb keycaps
+  rear_extension: 2.5 # board material beyond the MCU shoulder and the rear screw head
   mcu_edge_clearance: 0.70 # copper clearance at the rear shoulder
   mcu_y: 56.7
   mcu_width: 18.542
@@ -34,19 +34,13 @@ units:
   rear_screw_y: 76.949
   rear_tip: rear_screw_y+2.5+rear_extension
 
-  # Rear arcs fitted to the production outline.
-  shoulder_land: 7.5
-  shoulder_radius: 277
-  center_radius: 52
-  center_join: u/2
-  rear_angle: asin(center_join/center_radius)
-  rear_join_y: rear_tip-center_radius*(1-cos(rear_angle))
-  shoulder_x: pcb_corner-wide_wall/2
-  land_x: shoulder_x+shoulder_land
-  bend_mid_x: land_x+shoulder_radius*sin(rear_angle/2)
-  bend_mid_y: pcb_shoulder+shoulder_radius*(1-cos(rear_angle/2))
-  bend_end_x: land_x+shoulder_radius*sin(rear_angle)
-  bend_end_y: pcb_shoulder+shoulder_radius*(1-cos(rear_angle))
+  # Rear profile (see outlines.pcb): x values are relative to r1_q_top, y values are depths below y=0.
+  mid_x: 21.585 # midpoint of the shoulder slope
+  mid_y: 70.339
+  slope_x: 46.781 # where the shoulder slope meets the thumb-cap slope
+  slope_y: 73.833
+  center_join: u/2 # half-width of the flat center tip
+  rear_join_y: 81.074 # depth where the center tip meets the thumb-cap slope
 
 templates:
   alpha_row:
@@ -144,61 +138,19 @@ outlines:
     - what: polygon
       fillet: pcb_corner
       points:
-        - { ref: &outer_left r1_q_top, shift: [-wide_wall/2, pcb_front] }
-        - ref: &outer_right mirror_r1_q_top
-          shift: [-wide_wall/2, pcb_front]
-        - { ref: *outer_right, shift: [-wide_wall/2, -pcb_shoulder] }
-        - { ref: *outer_left, shift: [-wide_wall/2, -pcb_shoulder] }
-    - what: path
-      segments:
-        - type: line
-          points:
-            - { ref: *outer_left, shift: [shoulder_x, pcb_corner-pcb_shoulder] }
-            - { ref: *outer_left, shift: [shoulder_x, -pcb_shoulder] }
-            - { ref: *outer_left, shift: [land_x, -pcb_shoulder] }
-        - type: arc
-          points:
-            - { ref: *outer_left, shift: [bend_mid_x, -bend_mid_y] }
-            - { ref: *outer_left, shift: [bend_end_x, -bend_end_y] }
-        - type: line
-          points:
-            - { ref: &center ref_center, shift: [-center_join, -rear_join_y] }
-        - type: arc
-          points:
-            - { ref: *center, shift: [0, -rear_tip] }
-            - { ref: *center, shift: [center_join, -rear_join_y] }
-        - type: line
-          points:
-            - { ref: *outer_right, shift: [bend_end_x, -bend_end_y] }
-        - type: arc
-          points:
-            - { ref: *outer_right, shift: [bend_mid_x, -bend_mid_y] }
-            - { ref: *outer_right, shift: [land_x, -pcb_shoulder] }
-        - type: line
-          points:
-            - { ref: *outer_right, shift: [shoulder_x, -pcb_shoulder] }
-            - ref: *outer_right
-              shift: [shoulder_x, pcb_corner-pcb_shoulder]
-
-  _case_blank:
-    - what: rectangle
-      where.aggregate.parts: [r2_f_home, mirror_r2_f_home]
-      size: [240, 105]
-      adjust.shift: [0, -8]
-  top_case_gap:
-    - { name: _case_blank, expand: case_clearance, joints: pointy }
-  top_case_outer:
-    - what: rectangle
-      where.aggregate.parts: [r2_g_home, mirror_r2_g_home]
-      size: [10u+wall_width+7, 2u+wall_width+6.5]
-      adjust.shift: [0, 3.25]
-    - what: rectangle
-      where.aggregate.parts: [r4_base_thumb, mirror_r4_base_thumb]
-      size: [10u+wall_width+7, wall_width+1]
-    - what: rectangle
-      where.aggregate.parts: [r4_ext_thumb, mirror_r4_ext_thumb]
-      size: [2u-cap_gap-0.5, u-cap_gap-0.5]
-  case_top: [_case_blank, ^top_case_outer]
+        - { ref: r1_q_top, shift: [-wide_wall/2, pcb_front] }
+        - { ref: mirror_r1_q_top, shift: [-wide_wall/2, pcb_front] }
+        - { ref: mirror_r1_q_top, shift: [-wide_wall/2, -pcb_shoulder] }
+        - { ref: mirror_r1_q_top, shift: [mid_x, -mid_y] }
+        - { ref: mirror_r1_q_top, shift: [slope_x, -slope_y] }
+        - { ref: ref_center, shift: [center_join, -rear_join_y] }
+        - { ref: ref_center, shift: [0, -rear_tip] }
+        - { ref: ref_center, shift: [-center_join, -rear_join_y] }
+        - { ref: r1_q_top, shift: [slope_x, -slope_y] }
+        - { ref: r1_q_top, shift: [mid_x, -mid_y] }
+        - { ref: r1_q_top, shift: [-wide_wall/2, -pcb_shoulder] }
+  top_case_gap: # the PCB outline plus the case clearance
+    - { name: pcb, expand: case_clearance, joints: pointy }
 
   keycaps:
     - what: rectangle
@@ -215,19 +167,12 @@ outlines:
     - { what: rectangle, where: *switches, size: 14 }
   choc_v2_pin_cutouts:
     - { what: circle, where: *switches, radius: 2.8 }
-  hotswap_locations:
-    - { what: circle, where: *switches, radius: 1, adjust.shift: [0, 5.9] }
   diode_cutouts:
     - what: rectangle
-      where: &diodes "meta.column_net ~ /^C[135]$/"
-      adjust.shift: &diode_shift [5, -5]
-      size: &diode_cutout [4.3, 4]
-      fillet: 0.5
-  diode_cutouts_mirror:
-    - what: rectangle
-      where: &diodes_mirror "meta.column_net ~ /^C[79]$/"
-      adjust.shift: &diode_mirror_shift [-5, -5]
-      size: *diode_cutout
+      where: &diodes "meta.column_net ~ /^C[13579]$/"
+      # resist: keep the offset on the same (global +x) side of the key for both hands
+      adjust: &diode_adjust { shift: [5, -5], resist: true }
+      size: [4.3, 4]
       fillet: 0.5
 
   _battery_mark:
@@ -261,7 +206,7 @@ outlines:
 
 pcbs:
   malice:
-    template: kicad8 # The stock template emits 1.6 mm. The design target is 1.2 mm.
+    template: kicad8 # stock template; emits the 1.6 mm design target (see README)
     outlines:
       - { outline: pcb }
       - { outline: _battery_mark, layer: F.SilkS }
@@ -292,19 +237,14 @@ pcbs:
       diodes:
         what: diode_sot23
         where: *diodes
-        adjust: { shift: *diode_shift, rotate: 180 }
-        params: &diode_lands
+        adjust: { <<: *diode_adjust, rotate: 180 }
+        params:
           side: B
           from1: "{{colrow}}"
           from2: "{{diode_peer}}_{{row}}"
           to: "{{row_net}}"
           pad_width: 0.6
           pad_height: 0.8
-      diodes_mirror:
-        what: diode_sot23
-        where: *diodes_mirror
-        adjust: { shift: *diode_mirror_shift, rotate: 180 }
-        params: *diode_lands
       switch_reset: { what: reset_button, where: ref_switch_reset }
       battery_connector:
         what: conn_molex_pico_front

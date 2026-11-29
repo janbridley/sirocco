@@ -4,7 +4,7 @@ build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/7817
 	cp build/models/XIAO-nRF52840.step build/ergogen/pcbs/XIAO-nRF52840.step
 	cp build/models/781710002.stp build/ergogen/pcbs/781710002.stp
 
-build/models/781710002.stp:
+build/models/781710002.stp: Makefile
 	mkdir -p build/models
 	@set -eu; tmp="$@.tmp"; trap 'rm -f "$$tmp"' EXIT; \
 	  curl -fsSL --max-time 60 'https://raw.githubusercontent.com/AcheronProject/acheron_3D/4d9d420dfb02e4c7346ce7c05ca6e1c95a868e05/781710002.stp' -o "$$tmp"; \
