@@ -49,26 +49,21 @@ templates:
       OUTER.key:
         column_net: C1
         mirror.column_net: C10
-        diode_peer: SECOND
       SECOND.key:
         column_net: C2
         mirror.column_net: C9
         splay: -splay
-        diode_peer: mirror_OUTER
       THIRD.key:
         column_net: C3
         mirror.column_net: C8
         splay: -splay
-        diode_peer: FOURTH
       FOURTH.key:
         column_net: C4
         mirror.column_net: C7
         splay: -splay
-        diode_peer: mirror_THIRD
       INNER.key:
         column_net: C5
         mirror.column_net: C6
-        diode_peer: mirror_INNER
   wide_alpha_row:
     $extends: templates.alpha_row
     columns.OUTER.key:
@@ -108,19 +103,16 @@ points:
         flex.key:
           column_net: C3
           mirror.column_net: C8
-          diode_peer: base
         base.key:
           column_net: C4
           mirror.column_net: C7
           spread: u+4.25
-          diode_peer: mirror_flex
         ext.key:
           column_net: C5
           mirror.column_net: C6
           width: wide_key
           spread: wide_spread
           tags: wide
-          diode_peer: mirror_ext
 
     ref_mcu.anchor: { ref: r1_q_top, shift: [usb_reach-wide_wall/2, -mcu_y] }
     ref_battery.anchor: { ref: ref_center, shift: [0, -45] }
@@ -170,10 +162,9 @@ outlines:
     - { what: circle, where: *switches, radius: 2.8 }
   diode_cutouts:
     - what: rectangle
-      where: &diodes "meta.column_net ~ /^C[13579]$/"
-      # resist: keep the offset on the same (global +x) side of the key for both hands
-      adjust: &diode_adjust { shift: [5, -5], resist: true }
-      size: [4.3, 4]
+      where: *switches
+      adjust: &diode_adjust { shift: [5, 6.5], resist: true }
+      size: [5.2, 2.4]
       fillet: 0.5
 
   battery_opening:
@@ -254,16 +245,10 @@ pcbs:
         where: *switches
         params: { from: "{{column_net}}", to: "{{colrow}}" }
       diodes:
-        what: diode_sot23
-        where: *diodes
-        adjust: { <<: *diode_adjust, rotate: 180 }
-        params:
-          side: B
-          from1: "{{colrow}}"
-          from2: "{{diode_peer}}_{{row}}"
-          to: "{{row_net}}"
-          pad_width: 0.6
-          pad_height: 0.8
+        what: diode_sod123
+        where: *switches
+        adjust: *diode_adjust
+        params: { anode: "{{colrow}}", cathode: "{{row_net}}" }
       switch_reset: { what: reset_button, where: ref_switch_reset }
       battery_connector:
         what: conn_molex_pico_front
