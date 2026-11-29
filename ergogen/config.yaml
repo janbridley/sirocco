@@ -16,7 +16,7 @@ units:
   wall_width: cap_width+2wall_clearance
   wide_wall: wide_cap+2wall_clearance
   case_clearance: 0.5
-  mounting_diameter: 2.2 # PCB screw clearance, shared by holes and edge notches
+  mounting_diameter: 2.2 # PCB screw clearance
   # 301230 cell plus fit clearance
   battery_x: 12.5+0.8
   battery_y: 31.5+0.8
@@ -24,13 +24,15 @@ units:
   # PCB data from the outer key walls, MCU, reset switch, and rear center screw.
   pcb_front: wall_width/2+3 # ledge for the reset switch
   pcb_corner: 1.25
+  front_screw_y: pcb_front-2.5 # leave material around the two outer mounting holes
+  rear_extension: 2.5 # extend the rear profile past the thumb keycaps
   mcu_edge_clearance: 0.70 # copper clearance at the rear shoulder
   mcu_y: 56.7
   mcu_width: 18.542
   usb_reach: 12.0755 # from the XIAO footprint origin to the outer face of its USB port
-  pcb_shoulder: mcu_y+mcu_width/2+mcu_edge_clearance
+  pcb_shoulder: mcu_y+mcu_width/2+mcu_edge_clearance+rear_extension
   rear_screw_y: 76.949
-  rear_tip: rear_screw_y+2.5 # material beyond the center screw axis
+  rear_tip: rear_screw_y+2.5+rear_extension
 
   # Rear arcs fitted to the production outline.
   shoulder_land: 7.5
@@ -130,15 +132,15 @@ points:
     ref_battery.anchor: { ref: ref_center, shift: [0, -45] }
     ref_battery_connector.anchor: { ref: ref_center, shift: [0, -70] }
     ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-2.05] }
-    screw_top_left.anchor: { ref: ref_center, shift: [-100.9241, 12.6] }
+    screw_top_left.anchor: { ref: ref_center, shift: [-100.9241, front_screw_y] }
     screw_top_center.anchor: { ref: ref_center, shift: [0, 5.5] }
-    screw_top_right.anchor: { ref: ref_center, shift: [100.9241, 12.6] }
+    screw_top_right.anchor: { ref: ref_center, shift: [100.9241, front_screw_y] }
     screw_bottom_left.anchor: { ref: ref_center, shift: [-80, -64.5] }
     screw_bottom_center.anchor: { ref: ref_center, shift: [0, -rear_screw_y] }
     screw_bottom_right.anchor: { ref: ref_center, shift: [80, -64.5] }
 
 outlines:
-  _pcb_perimeter:
+  pcb:
     - what: polygon
       fillet: pcb_corner
       points:
@@ -177,14 +179,6 @@ outlines:
             - { ref: *outer_right, shift: [shoulder_x, -pcb_shoulder] }
             - ref: *outer_right
               shift: [shoulder_x, pcb_corner-pcb_shoulder]
-
-  pcb:
-    - _pcb_perimeter
-    # The outer front screws overlap the edge. Route these as unplated notches.
-    - what: circle
-      where: /^screw_top_(left|right)$/
-      radius: mounting_diameter/2
-      operation: subtract
 
   _case_blank:
     - what: rectangle
@@ -319,5 +313,5 @@ pcbs:
         params.pad_1: BAT+
       m2_screws:
         what: screw_hole
-        where: /^screw_(top_center|bottom_.*)$/
+        where: *screws
         params: { drill: mounting_diameter, size: mounting_diameter }
