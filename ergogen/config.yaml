@@ -39,13 +39,19 @@ units:
   rear_screw_y: 76.949
   rear_tip: rear_screw_y+2.5+rear_extension
 
-  # Rear profile (see outlines.pcb): x values are relative to r1_q_top, y values are depths below y=0.
-  mid_x: 21.585 # midpoint of the shoulder slope
-  mid_y: 70.339
-  slope_x: 46.781 # where the shoulder slope meets the thumb-cap slope
-  slope_y: 73.833
-  center_join: u/2 # half-width of the flat center tip
-  rear_join_y: 81.074 # depth where the center tip meets the thumb-cap slope
+  # Rear arcs
+  shoulder_land: 7.5
+  shoulder_radius: 277
+  center_radius: 52
+  center_join: u/2
+  rear_angle: asin(center_join/center_radius)
+  rear_join_y: rear_tip-center_radius*(1-cos(rear_angle))
+  shoulder_x: pcb_corner-pcb_side
+  land_x: shoulder_x+shoulder_land
+  bend_mid_x: land_x+shoulder_radius*sin(rear_angle/2)
+  bend_mid_y: pcb_shoulder+shoulder_radius*(1-cos(rear_angle/2))
+  bend_end_x: land_x+shoulder_radius*sin(rear_angle)
+  bend_end_y: pcb_shoulder+shoulder_radius*(1-cos(rear_angle))
 
 templates:
   alpha_row:
@@ -140,17 +146,41 @@ outlines:
     - what: polygon
       fillet: pcb_corner
       points:
-        - { ref: r1_q_top, shift: [-pcb_side, pcb_front] }
-        - { ref: mirror_r1_q_top, shift: [-pcb_side, pcb_front] }
-        - { ref: mirror_r1_q_top, shift: [-pcb_side, -pcb_shoulder] }
-        - { ref: mirror_r1_q_top, shift: [mid_x, -mid_y] }
-        - { ref: mirror_r1_q_top, shift: [slope_x, -slope_y] }
-        - { ref: ref_center, shift: [center_join, -rear_join_y] }
-        - { ref: ref_center, shift: [0, -rear_tip] }
-        - { ref: ref_center, shift: [-center_join, -rear_join_y] }
-        - { ref: r1_q_top, shift: [slope_x, -slope_y] }
-        - { ref: r1_q_top, shift: [mid_x, -mid_y] }
-        - { ref: r1_q_top, shift: [-pcb_side, -pcb_shoulder] }
+        - { ref: &outer_left r1_q_top, shift: [-pcb_side, pcb_front] }
+        - ref: &outer_right mirror_r1_q_top
+          shift: [-pcb_side, pcb_front]
+        - { ref: *outer_right, shift: [-pcb_side, -pcb_shoulder] }
+        - { ref: *outer_left, shift: [-pcb_side, -pcb_shoulder] }
+    - what: path
+      segments:
+        - type: line
+          points:
+            - { ref: *outer_left, shift: [shoulder_x, pcb_corner-pcb_shoulder] }
+            - { ref: *outer_left, shift: [shoulder_x, -pcb_shoulder] }
+            - { ref: *outer_left, shift: [land_x, -pcb_shoulder] }
+        - type: arc
+          points:
+            - { ref: *outer_left, shift: [bend_mid_x, -bend_mid_y] }
+            - { ref: *outer_left, shift: [bend_end_x, -bend_end_y] }
+        - type: line
+          points:
+            - { ref: &center ref_center, shift: [-center_join, -rear_join_y] }
+        - type: arc
+          points:
+            - { ref: *center, shift: [0, -rear_tip] }
+            - { ref: *center, shift: [center_join, -rear_join_y] }
+        - type: line
+          points:
+            - { ref: *outer_right, shift: [bend_end_x, -bend_end_y] }
+        - type: arc
+          points:
+            - { ref: *outer_right, shift: [bend_mid_x, -bend_mid_y] }
+            - { ref: *outer_right, shift: [land_x, -pcb_shoulder] }
+        - type: line
+          points:
+            - { ref: *outer_right, shift: [shoulder_x, -pcb_shoulder] }
+            - ref: *outer_right
+              shift: [shoulder_x, pcb_corner-pcb_shoulder]
   top_case_gap: # the PCB outline plus the case clearance
     - { name: pcb, expand: case_clearance, joints: pointy }
 
