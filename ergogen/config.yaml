@@ -233,6 +233,10 @@ outlines:
       where: ref_battery_connector
       size: [7.2, 12.41]
       adjust.shift: [0, 2.795]
+    - what: rectangle
+      where: ref_battery_connector
+      size: [3.5, 4]
+      adjust.shift: [-3.5, 0]
     - reset_cutout
   case_cutouts: [case_cutouts_top, case_cutouts_bottom]
   threaded_inserts:
@@ -286,7 +290,12 @@ pcbs:
         what: conn_molex_pico_front
         where: ref_battery_connector
         adjust.rotate: 180
-        params.pad_1: BAT+
+        params.pad_1: BAT_RAW
+      battery_fuse:
+        what: fuse_0603
+        where: ref_battery_connector
+        adjust: { shift: [-4, 0], rotate: 90 }
+        params: { input: BAT_RAW, output: BAT+ }
       m2_screws:
         what: screw_hole
         where: *screws

@@ -62,7 +62,8 @@ const controllerPins = {
   28: "BAT+",
   29: "GND",
 };
-const batteryPins = { 1: "BAT+", 2: "GND" };
+const batteryPins = { 1: "BAT_RAW", 2: "GND" };
+const fusePins = { 1: "BAT_RAW", 2: "BAT+" };
 const resetPins = { 1: "RESET", 2: "GND" };
 
 // The complete netlist the matrix requires, used to catch stray or missing
@@ -98,6 +99,7 @@ for (const [name, point] of keys) {
 for (const [type, pins] of [
   ["XIAO_nRF52840_Plus_SMD", controllerPins],
   ["Molex_78171-0002", batteryPins],
+  ["Fuse_0603_1608Metric", fusePins],
   ["Panasonic_EVQPUC02K", resetPins],
 ]) {
   const { reference } = one(type);
