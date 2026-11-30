@@ -13,3 +13,16 @@ footprint. The lower case outline includes an 18 mm wide relief between the cell
 socket for the 25 mm leads. The case must provide room for the
 [8.2 mm maximum cell thickness](https://cdn-shop.adafruit.com/product-files/3898/3898_specsheet_LP801735_400mAh_3.7V_20161129.pdf#page=8),
 plus assembly clearance.
+
+## Switch matrix routing
+
+Run `make route` from the repo root, then open `build/ergogen/pcbs/malice.kicad_pcb` in
+KiCad. The target regenerates the PCB, routes the matrix, and checks it with KiCad
+before installing the routed board at that path. The DRC report is saved to
+`build/route-drc.json`.
+
+The router uses `sexpdata` for KiCad input, and repeats the switch-to-diode trace in
+each key's local coordinates. It links adjacent cathodes on back copper and uses front
+copper for the column chains. The row bridges follow the battery cutout. The geometry
+assumes Malice's current Choc and diode footprints, four rows, and ten columns. Run the
+DRC check after changing the layout, or us `make route`.
