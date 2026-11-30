@@ -145,6 +145,10 @@ def route_columns(keys: list[Key], copper: Copper) -> None:
         )
         for upper, lower in pairwise(column):
             start, end = upper.column_via, lower.column_via
+            # [aesthetics] Absorb the small alpha-row stagger into a straight trace run
+            if abs(end.x - start.x) <= 0.55:
+                copper.trace(net, FRONT, start, end)
+                continue
             # Put the jog where the link stays right of the contact drills.
             copper.trace(
                 net, FRONT, start, jog(start, end, axial_first=end.x < start.x), end
