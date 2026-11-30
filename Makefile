@@ -1,9 +1,13 @@
-.PHONY: build
+.PHONY: build test
 build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/781710002.stp build/models/HS_CPG135001S30_Choc.step
 	npm run build
 	cp build/models/XIAO-nRF52840.step build/ergogen/pcbs/XIAO-nRF52840.step
 	cp build/models/781710002.stp build/ergogen/pcbs/781710002.stp
 	cp build/models/HS_CPG135001S30_Choc.step build/ergogen/pcbs/HS_CPG135001S30_Choc.step
+
+test: build
+	kicad-cli pcb drc --format json -o build/drc.json build/ergogen/pcbs/malice.kicad_pcb
+	node scripts/test.js
 
 build/models/HS_CPG135001S30_Choc.step: Makefile
 	mkdir -p build/models
