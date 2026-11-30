@@ -1,4 +1,4 @@
-"""Route the four-by-ten switch matrix on Malice's generated KiCad board."""
+"""Route the switch matrix, battery, ground, and reset on Malice's generated KiCad board."""
 
 import argparse
 import math
@@ -11,6 +11,7 @@ from sexpdata import Symbol, loads
 
 FRONT = "F.Cu"
 BACK = "B.Cu"
+MCU = "XIAO_nRF52840_Plus_SMD"
 ROWS = ("R1", "R2", "R3", "R4")
 COLUMNS = tuple(f"C{i}" for i in range(1, 11))
 THUMB_COLUMNS = {"C3", "C4", "C5", "C6", "C7", "C8"}
@@ -44,6 +45,21 @@ def children(node: list, name: str):
     return (part for part in node if isinstance(part, list) and part and part[0] == tag)
 
 
+def footprint_pads(footprint: list):
+    """Yield the number and board-space position of each netted pad."""
+    _, x, y, *angle = next(children(footprint, "at"))
+    origin = Vec2(x, y)
+    rotation = angle[0] if angle else 0
+    for pad in children(footprint, "pad"):
+        net = next(children(pad, "net"), None)
+        if net is None:
+            continue
+        _, dx, dy, *pad_angle = next(children(pad, "at"))
+        # The exported pad angle already includes the footprint rotation.
+        center = origin + Vec2(dx, dy).rotate_deg(-rotation)
+        yield pad[1], Pad(center, pad_angle[0] if pad_angle else 0, net[-1])
+
+
 def read_keys(board: list) -> list[Key]:
     """Match the socket and diode by their shared per-key net."""
     switches = {}
@@ -56,19 +72,11 @@ def read_keys(board: list) -> list[Key]:
         group = footprints.get(footprint[1])
         if group is None:
             continue
-        _, x, y, *angle = next(children(footprint, "at"))
-        origin = Vec2(x, y)
-        rotation = angle[0] if angle else 0
-        pads = {}
-        for pad in children(footprint, "pad"):
-            if pad[1] not in ("1", "2"):
-                continue
-            _, dx, dy, *pad_angle = next(children(pad, "at"))
-            _, _, net = next(children(pad, "net"))
-            # Footprint `at` rotates the pad center. The exported pad
-            # angle already includes footprint rotation.
-            center = origin + Vec2(dx, dy).rotate_deg(-rotation)
-            pads[pad[1]] = Pad(center, pad_angle[0] if pad_angle else 0, net)
+        pads = {
+            number: pad
+            for number, pad in footprint_pads(footprint)
+            if number in ("1", "2")
+        }
         if pads.keys() != {"1", "2"} or pads["2"].net in group:
             raise ValueError(f"Invalid or duplicate pads on {footprint[1]}")
         group[pads["2"].net] = pads
@@ -97,13 +105,15 @@ class Copper:
         self.net_ids = {name: number for _, number, name in children(board, "net")}
         self.entries: list[str] = []
 
-    def trace(self, net: str, layer: str, *points: Vec2) -> None:
-        coordinates = (f"{point.x:.6f} {point.y:.6f}" for point in points)
+    def trace(
+        self, net: str, layer: str, *points: Vec2 | tuple[float, float], width: float = 0.20
+    ) -> None:
+        coordinates = (f"{x:.6f} {y:.6f}" for x, y in points)
         for start, end in pairwise(coordinates):
             if start != end:
                 self.entries.append(
                     f"(segment (start {start}) (end {end}) "
-                    f'(width 0.20) (layer "{layer}") (net {self.net_ids[net]}))'
+                    f'(width {width:.2f}) (layer "{layer}") (net {self.net_ids[net]}))'
                 )
 
     def via(self, net: str, at: Vec2) -> None:
@@ -265,6 +275,121 @@ def route_rows(board: list, keys: list[Key], copper: Copper) -> None:
         )
 
 
+def terminals(footprint: list, net: str, *numbers: str) -> list[Vec2]:
+    pads = [
+        (number, pad.center)
+        for number, pad in footprint_pads(footprint)
+        if number in numbers and pad.net == net
+    ]
+    if sorted(number for number, _ in pads) != sorted(numbers):
+        raise ValueError(f"Expected {len(numbers)} {net} pads on {footprint[1]}")
+    return sorted((center for _, center in pads), key=lambda center: center.x)
+
+
+def route_power(footprints: dict[str, list], copper: Copper) -> None:
+    mcu = footprints[MCU]
+    fuse = footprints["Fuse_1206_3216Metric"]
+    connector = footprints["JST_S2B-PH-SM4-TB"]
+    (raw_source,) = terminals(connector, "BAT_RAW", "1")
+    (raw_fuse,) = terminals(fuse, "BAT_RAW", "1")
+    (bat_source,) = terminals(fuse, "BAT+", "2")
+    (bat_mcu,) = terminals(mcu, "BAT+", "28")
+    (gnd_source,) = terminals(connector, "GND", "2")
+    (gnd_top,) = terminals(mcu, "GND", "13")
+    (gnd_left,) = terminals(mcu, "GND", "27")
+    (gnd_right,) = terminals(mcu, "GND", "29")
+
+    def trace(net: str, layer: str, *points: Vec2 | tuple[float, float]) -> None:
+        copper.trace(net, layer, *points, width=0.50)
+
+    raw_corner = jog(raw_fuse, raw_source, axial_first=True)
+    trace("BAT_RAW", BACK, raw_fuse, raw_corner, raw_source)
+
+    # Escape the XIAO on back copper below the antenna keepout, then
+    # follow the front copper corridor below the thumb keys to the fuse.
+    bat_via = Vec2(bat_mcu.x, 59.7)
+    bat_escape = Vec2(13, 67.3)
+    fuse_via = bat_source + (0, 2)
+    for via in (bat_via, bat_escape, fuse_via):
+        copper.via("BAT+", via)
+    trace("BAT+", FRONT, bat_mcu, bat_via)
+    trace("BAT+", BACK, bat_via, (bat_via.x, 63), (bat_via.x + 4.3, bat_escape.y), bat_escape)
+    trace("BAT+", FRONT, bat_escape, (18, 67.3), (24, 68.5), (45, 72.1),
+          (53, 72.6), fuse_via)
+    trace("BAT+", BACK, fuse_via, bat_source)
+
+    gnd_via = Vec2(1.5, gnd_right.y)
+    gnd_escape = Vec2(12, 68.05)
+    connector_via = gnd_source + (0, 2.3)
+    for via in (gnd_via, gnd_escape, connector_via):
+        copper.via("GND", via)
+    trace("GND", FRONT, gnd_top, (gnd_top.x, 54.4775), gnd_left,
+          (gnd_left.x, gnd_right.y), gnd_via, gnd_right)
+    trace("GND", BACK, gnd_via, (1.5, 63), (6.55, 68.05), gnd_escape)
+    trace("GND", FRONT, gnd_escape, (17.9, 68.05), (24, 69.35), (45, 72.95),
+          (54, 74.35), connector_via)
+    trace("GND", BACK, connector_via, gnd_source)
+
+
+def route_reset(footprints: dict[str, list], copper: Copper) -> None:
+    """Route the reset signal and its ground return to the reset switch."""
+    mcu = footprints[MCU]
+    switch = footprints["Panasonic_EVQPUC02K"]
+    (reset_mcu,) = terminals(mcu, "RESET", "26")
+    (gnd_left,) = terminals(mcu, "GND", "27")
+    # Each terminal number corresponds to two separate pads on the switch.
+    reset_left, reset_right = terminals(switch, "RESET", "1", "1")
+    gnd_switch_left, gnd_switch_right = terminals(switch, "GND", "2", "2")
+
+    # Run both nets on front copper with 0.8 mm centerline spacing.
+    # Offset the 45° corners by the same perpendicular distance.
+    spacing = 0.8
+    bend_offset = spacing * (math.sqrt(2) - 1)
+    reset_lane = -12.3
+    ground_lane = reset_lane + spacing
+    reset_crossing = -8.8
+    ground_crossing = reset_crossing + spacing
+    reset_bend = -1.0
+    reset_corner = Vec2(reset_lane, reset_bend)
+    ground_corner = Vec2(ground_lane, reset_bend + bend_offset)
+    reset_turn = Vec2(reset_lane + reset_bend - reset_crossing, reset_crossing)
+    ground_turn = reset_turn + (bend_offset, spacing)
+
+    # Escape around the XIAO's unused SWD pads before joining the pair.
+    reset_exit = Vec2(reset_lane, 59.7)
+    ground_exit = Vec2(ground_lane, 52)
+    reset_approach = Vec2(reset_left.x - 4, reset_crossing)
+    copper.trace("RESET", FRONT, reset_mcu, (reset_mcu.x, reset_exit.y),
+          reset_exit, reset_corner, reset_turn, reset_approach)
+    ground_branch = Vec2(gnd_switch_left.x - 1.4, ground_crossing)
+    copper.trace("GND", FRONT, gnd_left, jog(gnd_left, ground_exit, axial_first=False),
+          ground_exit, ground_corner, ground_turn, ground_branch, width=0.50)
+
+    # Only the short fanout stubs to the switch's back-side pads use B.Cu.
+    reset_via_left = reset_left + (1.4, 0)
+    reset_via_right = reset_right + (-1.4, 0)
+    ground_via_left = gnd_switch_left + (-1.4, 0)
+    ground_via_right = gnd_switch_right + (1.4, 0)
+    for net, pad, via in (
+        ("RESET", reset_left, reset_via_left),
+        ("RESET", reset_right, reset_via_right),
+        ("GND", gnd_switch_left, ground_via_left),
+        ("GND", gnd_switch_right, ground_via_right),
+    ):
+        copper.via(net, via)
+        copper.trace(net, BACK, via, pad, width=0.20 if net == "RESET" else 0.50)
+
+    reset_switch_y = (reset_left.y + gnd_switch_left.y) / 2
+    reset_switch_entry = Vec2(reset_via_left.x, reset_switch_y)
+    copper.trace("RESET", FRONT, reset_approach,
+          jog(reset_approach, reset_switch_entry, axial_first=False),
+          reset_switch_entry, reset_via_left)
+    copper.trace("RESET", FRONT, reset_switch_entry,
+          (reset_via_right.x, reset_switch_y), reset_via_right)
+    copper.trace("GND", FRONT, ground_via_left, ground_branch,
+          (ground_via_right.x, ground_crossing), ground_via_right, width=0.50)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Unrouted Ergogen .kicad_pcb")
@@ -285,7 +410,10 @@ def main() -> None:
         route_contacts(keys, copper)
         route_columns(keys, copper)
         route_rows(board, keys, copper)
-    except (StopIteration, ValueError) as exc:
+        footprints = {footprint[1]: footprint for footprint in children(board, "footprint")}
+        route_power(footprints, copper)
+        route_reset(footprints, copper)
+    except (KeyError, StopIteration, ValueError) as exc:
         parser.error(str(exc) or "Incomplete footprint or outline data")
     # Append tracks and vias to leave the generated footprints and outline intact.
     args.output.write_text(text[:-1] + "\n  " + "\n  ".join(copper.entries) + "\n)\n")
