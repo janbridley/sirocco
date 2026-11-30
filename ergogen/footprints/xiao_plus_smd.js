@@ -57,6 +57,15 @@ module.exports = {
     }
         ${pad(28, -5.517823, -0.993988, 90, 2.5, 1.1, "roundrect", radius)}
         ${pad(29, -5.517823, 1.006012, 90, 2.5, 1.1, "roundrect", radius)}
+        (zone (net 0) (net_name "") (layers "F.Cu" "B.Cu")
+          (name "XIAO antenna")
+          (hatch edge 0.5)
+          (connect_pads (clearance 0))
+          (min_thickness 0.25)
+          (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed)
+            (copperpour not_allowed) (footprints allowed))
+          (polygon (pts (xy ${p.eaxy(-6.3, 7.8)}) (xy ${p.eaxy(2.7, 7.8)})
+                        (xy ${p.eaxy(2.7, 12.5)}) (xy ${p.eaxy(-6.3, 12.5)}))))
         (model "\${KIPRJMOD}/XIAO-nRF52840.step"
           (offset (xyz ${modelOffset})) (scale (xyz 1 1 1)) (rotate (xyz -90 0 -90)))
       )`;
