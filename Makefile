@@ -1,4 +1,5 @@
 .PHONY: build test
+PYTHON ?= .venv/bin/python
 build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/781710002.stp build/models/HS_CPG135001S30_Choc.step
 	npm run build
 	cp build/models/XIAO-nRF52840.step build/ergogen/pcbs/XIAO-nRF52840.step
@@ -8,6 +9,7 @@ build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/7817
 test: build
 	kicad-cli pcb drc --format json -o build/drc.json build/ergogen/pcbs/malice.kicad_pcb
 	node scripts/test.js
+	$(PYTHON) scripts/key_gaps.py
 
 build/models/HS_CPG135001S30_Choc.step: Makefile
 	mkdir -p build/models
