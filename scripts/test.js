@@ -19,10 +19,13 @@ const footprints = board.split("(footprint \"").slice(1).map(block => {
   const type = block.split("\"")[0];
   const reference = block.match(/\(fp_text reference "([^"]+)"/)?.[1];
   const pads = {};
+  const padNets = [];
   for (const pad of block.split("(pad \"").slice(1)) {
     const number = pad.split("\"")[0];
     const net = pad.match(/\(net \d+ "([^"]+)"\)/)?.[1];
-    if (number && net) {
+    if (!net) continue;
+    padNets.push({ number, net });
+    if (number) {
       check(
         !pads[number] || pads[number] === net,
         `${reference} pad ${number} has inconsistent nets`,
@@ -30,7 +33,7 @@ const footprints = board.split("(footprint \"").slice(1).map(block => {
       pads[number] = net;
     }
   }
-  return { type, reference, pads };
+  return { type, reference, pads, padNets };
 });
 const ofType = type => footprints.filter(footprint => footprint.type === type);
 const one = type => {
@@ -45,6 +48,37 @@ const expectPads = (footprint, expected) => {
       `${footprint.reference} pad ${pad}: expected ${net}, got ${footprint.pads[pad]}`,
     );
   }
+};
+
+const controllerPins = {
+  1: "R1",
+  15: "R2",
+  2: "R3",
+  16: "R4",
+  11: "C1",
+  23: "C2",
+  10: "C3",
+  22: "C4",
+  9: "C5",
+  21: "C6",
+  8: "C7",
+  3: "C8",
+  4: "C9",
+  5: "C10",
+  13: "GND",
+  26: "RESET",
+  27: "GND",
+  28: "BAT+",
+  29: "GND",
+};
+const batteryPins = { 1: "BAT+", 2: "GND" };
+const resetPins = { 1: "RESET", 2: "GND" };
+
+// The complete netlist the matrix requires, used to catch stray or missing
+// pads that the named checks below do not cover.
+const expectedPads = {};
+const expectNetPad = (net, pad) => {
+  (expectedPads[net] ??= new Set()).add(pad);
 };
 
 const points = yaml.load(fs.readFileSync("build/ergogen/points/points.yaml", "utf8"));
@@ -67,31 +101,41 @@ for (const [name, point] of keys) {
   );
   expectPads(matchingSwitch[0], { 1: column_net, 2: colrow });
   expectPads(matchingDiode[0], { 1: row_net, 2: colrow });
+  expectNetPad(column_net, `${matchingSwitch[0].reference}.1`);
+  expectNetPad(colrow, `${matchingSwitch[0].reference}.2`);
+  expectNetPad(colrow, `${matchingDiode[0].reference}.2`);
+  expectNetPad(row_net, `${matchingDiode[0].reference}.1`);
 }
-expectPads(one("XIAO_nRF52840_Plus_SMD"), {
-  1: "R1",
-  15: "R2",
-  2: "R3",
-  16: "R4",
-  11: "C1",
-  23: "C2",
-  10: "C3",
-  22: "C4",
-  9: "C5",
-  21: "C6",
-  8: "C7",
-  3: "C8",
-  4: "C9",
-  5: "C10",
-  13: "GND",
-  26: "RESET",
-  27: "GND",
-  28: "BAT+",
-  29: "GND",
-});
-expectPads(one("Molex_78171-0002"), { 1: "BAT+", 2: "GND" });
-expectPads(one("Panasonic_EVQPUC02K"), { 1: "RESET", 2: "GND" });
+expectPads(one("XIAO_nRF52840_Plus_SMD"), controllerPins);
+expectPads(one("Molex_78171-0002"), batteryPins);
+expectPads(one("Panasonic_EVQPUC02K"), resetPins);
+for (const [pad, net] of Object.entries(controllerPins)) {
+  expectNetPad(net, `U1.${pad}`);
+}
+for (const [pad, net] of Object.entries(batteryPins)) {
+  expectNetPad(net, `J1.${pad}`);
+}
+for (const [pad, net] of Object.entries(resetPins)) {
+  expectNetPad(net, `SW37.${pad}`);
+}
 console.log("Matrix, diode polarity, controller, battery and reset nets passed");
+
+// Electrical rules: every net must contain only the pads the key map and pins require.
+const actualPads = {};
+for (const { reference, padNets } of footprints) {
+  for (const { number, net } of padNets) {
+    (actualPads[net] ??= new Set()).add(`${reference}.${number || "(unnumbered)"}`);
+  }
+}
+for (const net of new Set([...Object.keys(expectedPads), ...Object.keys(actualPads)])) {
+  const expected = [...(expectedPads[net] ?? [])].sort();
+  const actual = [...(actualPads[net] ?? [])].sort();
+  check(
+    expected.join(", ") === actual.join(", "),
+    `Net ${net}: expected pads [${expected.join(", ")}], got [${actual.join(", ")}]`,
+  );
+}
+console.log("Netlist electrical rules passed");
 
 // Conservative rectangles enclose the nominal caps and the underside relief pockets.
 function rectangle(name, point, width, height, x = 0, y = 0) {
