@@ -41,15 +41,6 @@ const one = type => {
   check(found.length === 1, `Expected one ${type}, found ${found.length}`);
   return found[0];
 };
-const expectPads = (footprint, expected) => {
-  for (const [pad, net] of Object.entries(expected)) {
-    check(
-      footprint.pads[pad] === net,
-      `${footprint.reference} pad ${pad}: expected ${net}, got ${footprint.pads[pad]}`,
-    );
-  }
-};
-
 const controllerPins = {
   1: "R1",
   15: "R2",
@@ -99,26 +90,21 @@ for (const [name, point] of keys) {
     matchingSwitch.length === 1 && matchingDiode.length === 1,
     `${name}: expected one socket and one diode`,
   );
-  expectPads(matchingSwitch[0], { 1: column_net, 2: colrow });
-  expectPads(matchingDiode[0], { 1: row_net, 2: colrow });
   expectNetPad(column_net, `${matchingSwitch[0].reference}.1`);
   expectNetPad(colrow, `${matchingSwitch[0].reference}.2`);
   expectNetPad(colrow, `${matchingDiode[0].reference}.2`);
   expectNetPad(row_net, `${matchingDiode[0].reference}.1`);
 }
-expectPads(one("XIAO_nRF52840_Plus_SMD"), controllerPins);
-expectPads(one("Molex_78171-0002"), batteryPins);
-expectPads(one("Panasonic_EVQPUC02K"), resetPins);
-for (const [pad, net] of Object.entries(controllerPins)) {
-  expectNetPad(net, `U1.${pad}`);
+for (const [type, pins] of [
+  ["XIAO_nRF52840_Plus_SMD", controllerPins],
+  ["Molex_78171-0002", batteryPins],
+  ["Panasonic_EVQPUC02K", resetPins],
+]) {
+  const { reference } = one(type);
+  for (const [pad, net] of Object.entries(pins)) {
+    expectNetPad(net, `${reference}.${pad}`);
+  }
 }
-for (const [pad, net] of Object.entries(batteryPins)) {
-  expectNetPad(net, `J1.${pad}`);
-}
-for (const [pad, net] of Object.entries(resetPins)) {
-  expectNetPad(net, `SW37.${pad}`);
-}
-console.log("Matrix, diode polarity, controller, battery and reset nets passed");
 
 // Electrical rules: every net must contain only the pads the key map and pins require.
 const actualPads = {};
@@ -135,7 +121,7 @@ for (const net of new Set([...Object.keys(expectedPads), ...Object.keys(actualPa
     `Net ${net}: expected pads [${expected.join(", ")}], got [${actual.join(", ")}]`,
   );
 }
-console.log("Netlist electrical rules passed");
+console.log("Matrix, diode polarity, controller, battery and reset nets passed");
 
 // Conservative rectangles enclose the nominal caps and the underside relief pockets.
 function rectangle(name, point, width, height, x = 0, y = 0) {
