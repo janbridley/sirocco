@@ -99,7 +99,7 @@ for (const [name, point] of keys) {
 for (const [type, pins] of [
   ["XIAO_nRF52840_Plus_SMD", controllerPins],
   ["Molex_78171-0002", batteryPins],
-  ["Fuse_0603_1608Metric", fusePins],
+  ["Fuse_1206_3216Metric", fusePins],
   ["Panasonic_EVQPUC02K", resetPins],
 ]) {
   const { reference } = one(type);
