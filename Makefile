@@ -1,10 +1,19 @@
-.PHONY: build test
+.PHONY: build route test
 PYTHON ?= .venv/bin/python
 build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/S2B-PH-SM4-TB.step build/models/HS_CPG135001S30_Choc.step
 	npm run build
 	cp build/models/XIAO-nRF52840.step build/ergogen/pcbs/XIAO-nRF52840.step
 	cp build/models/S2B-PH-SM4-TB.step build/ergogen/pcbs/S2B-PH-SM4-TB.step
 	cp build/models/HS_CPG135001S30_Choc.step build/ergogen/pcbs/HS_CPG135001S30_Choc.step
+
+route: build
+	@set -eu; pcb_dir=build/ergogen/pcbs; \
+	  tmp=$$(mktemp -d "$$pcb_dir/.route.XXXXXX"); \
+	  trap 'rm -rf "$$tmp"' EXIT; \
+	if [ -f "$$pcb_dir/malice.kicad_pro" ]; then cp "$$pcb_dir/malice.kicad_pro" "$$tmp/"; fi; \
+		$(PYTHON) scripts/route_matrix.py "$$pcb_dir/malice.kicad_pcb" "$$tmp/malice.kicad_pcb"; \
+		kicad-cli pcb drc --format json -o build/route-drc.json "$$tmp/malice.kicad_pcb"; \
+		mv "$$tmp/malice.kicad_pcb" "$$pcb_dir/malice.kicad_pcb"
 
 test: build
 	kicad-cli pcb drc --format json -o build/drc.json build/ergogen/pcbs/malice.kicad_pcb
