@@ -1,9 +1,9 @@
 .PHONY: build test
 PYTHON ?= .venv/bin/python
-build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/781710002.stp build/models/HS_CPG135001S30_Choc.step
+build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/S2B-PH-SM4-TB.step build/models/HS_CPG135001S30_Choc.step
 	npm run build
 	cp build/models/XIAO-nRF52840.step build/ergogen/pcbs/XIAO-nRF52840.step
-	cp build/models/781710002.stp build/ergogen/pcbs/781710002.stp
+	cp build/models/S2B-PH-SM4-TB.step build/ergogen/pcbs/S2B-PH-SM4-TB.step
 	cp build/models/HS_CPG135001S30_Choc.step build/ergogen/pcbs/HS_CPG135001S30_Choc.step
 
 test: build
@@ -18,11 +18,11 @@ build/models/HS_CPG135001S30_Choc.step: Makefile
 	  printf '%s  %s\n' 8c0f065c9a1ffc0efdfff52c517ef3142ffbc9f08e5ed23f0d4d7fc12ccca845 "$$tmp" | shasum -a 256 -c; \
 	  mv "$$tmp" "$@"
 
-build/models/781710002.stp: Makefile
+build/models/S2B-PH-SM4-TB.step: Makefile
 	mkdir -p build/models
 	@set -eu; tmp="$@.tmp"; trap 'rm -f "$$tmp"' EXIT; \
-	  curl -fsSL --max-time 60 'https://raw.githubusercontent.com/AcheronProject/acheron_3D/4d9d420dfb02e4c7346ce7c05ca6e1c95a868e05/781710002.stp' -o "$$tmp"; \
-	  printf '%s  %s\n' a90e7a38784a4b534a8b7a24266368674929caad684a39d09bb4cbe64e9a7524 "$$tmp" | shasum -a 256 -c; \
+	  curl -fsSL --max-time 60 'https://raw.githubusercontent.com/AcheronProject/acheron_3D/4d9d420dfb02e4c7346ce7c05ca6e1c95a868e05/JST-S2B-PH-SM4-TB.STEP' -o "$$tmp"; \
+	  printf '%s  %s\n' 67493412dbd25960c100685f6bc193c6bb7a29cac04f6e8e5e8221894478aee1 "$$tmp" | shasum -a 256 -c; \
 	  mv "$$tmp" "$@"
 
 build/models/XIAO-nRF52840.step: Makefile

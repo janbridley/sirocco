@@ -17,9 +17,9 @@ units:
   wide_wall: wide_key+1.4
   case_clearance: 0.5
   mounting_diameter: 2.2 # PCB screw clearance
-  # 301230 cell plus fit clearance
-  battery_x: 12.5+0.8
-  battery_y: 31.5+0.8
+  # Adafruit 3898 (LP801735), datasheet maxima plus 0.8 mm total fit clearance
+  battery_x: 17.5+0.8
+  battery_y: 37+0.8
 
   # PCB data from the outer key walls, MCU, reset switch, and rear center screw.
   pcb_side: wide_wall/2+2.1 # side setback for the staggered bottom-row socket
@@ -109,8 +109,8 @@ points:
           tags: wide
 
     ref_mcu.anchor: { ref: r1_q_top, shift: [usb_reach-pcb_side, -mcu_y] }
-    ref_battery.anchor: { ref: ref_center, shift: [0, -45] }
-    ref_battery_connector.anchor: { ref: ref_center, shift: [0, -70] }
+    ref_battery.anchor: { ref: ref_center, shift: [0, -24] }
+    ref_battery_connector.anchor: { ref: ref_center, shift: [0, -69.2] }
     ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-2.05] }
     # Both sockets extend farther to the right, including on the mirrored half.
     screw_top_left.anchor:
@@ -204,8 +204,8 @@ outlines:
     # Overlap the cell opening by 1 mm to leave one continuous routed cutout.
     - what: rectangle
       where: ref_battery
-      size: [6, 4]
-      adjust.shift: [0, -battery_y/2-1]
+      size: [14, 5]
+      adjust.shift: [0, -battery_y/2-1.5]
       fillet: 1
   pcb_with_battery_opening:
     - pcb
@@ -225,18 +225,24 @@ outlines:
       adjust.shift: [0, 0.5]
     - what: rectangle
       where: ref_battery
-      size: [battery_x+5, 18]
+      size: [battery_x+3.5, 18]
       adjust.shift: [0, -5]
   case_cutouts_bottom:
     - battery_opening
+    # Leave room to bow the 25 mm leads between the cell and the seated plug.
+    - what: rectangle
+      where: ref_battery
+      size: [18, 24]
+      adjust.shift: [0, -battery_y/2-9.5]
+      fillet: 2.5
     - what: rectangle
       where: ref_battery_connector
-      size: [7.2, 12.41]
-      adjust.shift: [0, 2.795]
+      size: [9.2, 16]
+      adjust.shift: [0, 3]
     - what: rectangle
       where: ref_battery_connector
-      size: [4.5, 5.5]
-      adjust.shift: [-4.2, 0]
+      size: [6, 5.5]
+      adjust.shift: [-7, 0]
     - reset_cutout
   case_cutouts: [case_cutouts_top, case_cutouts_bottom]
   threaded_inserts:
@@ -287,14 +293,13 @@ pcbs:
         params: { anode: "{{colrow}}", cathode: "{{row_net}}" }
       switch_reset: { what: reset_button, where: ref_switch_reset }
       battery_connector:
-        what: conn_molex_pico_front
+        what: conn_jst_ph_side
         where: ref_battery_connector
         adjust.rotate: 180
-        params.pad_1: BAT_RAW
       battery_fuse:
         what: fuse_1206
         where: ref_battery_connector
-        adjust: { shift: [-4, 0], rotate: 90 }
+        adjust: { shift: [-7, 0], rotate: 90 }
         params: { input: BAT_RAW, output: BAT+ }
       m2_screws:
         what: screw_hole
