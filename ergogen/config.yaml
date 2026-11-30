@@ -5,21 +5,16 @@ units:
   $default_width: cx
   $default_height: cy
   $default_autobind: 0
-  splay: 3.5
+  alpha_row_pitch: cy+0.5
   # Edge-to-edge gap between the innermost keys of the two halves
   center_gap: 0.75u + 10
   wide_key: 1.25cx
-  wide_spread: (cx+wide_key)/2
-  cap_gap: 0.6
-  wall_clearance: 1
   mbk_width: 17.5
   mbk_height: 16.5
   socket_x: 2.512886
   socket_y: 4.871135
-  cap_width: u-cap_gap
-  wide_cap: wide_key-cap_gap
-  wall_width: cap_width+2wall_clearance
-  wide_wall: wide_cap+2wall_clearance
+  wall_width: u+1.4
+  wide_wall: wide_key+1.4
   case_clearance: 0.5
   mounting_diameter: 2.2 # PCB screw clearance
   # 301230 cell plus fit clearance
@@ -37,44 +32,28 @@ units:
   mcu_width: 18.542
   usb_reach: 12.0755 # from the XIAO footprint origin to the outer face of its USB port
   pcb_shoulder: mcu_y+mcu_width/2+mcu_edge_clearance+rear_extension
-  rear_screw_y: 76.949
-  rear_tip: rear_screw_y+2.5+rear_extension
-
-  # Rear arcs
-  shoulder_land: 7.5
-  shoulder_radius: 277
-  center_radius: 52
-  center_join: u/2
-  rear_angle: asin(center_join/center_radius)
-  rear_join_y: rear_tip-center_radius*(1-cos(rear_angle))
-  shoulder_x: pcb_corner-pcb_side
-  land_x: shoulder_x+shoulder_land
-  bend_mid_x: land_x+shoulder_radius*sin(rear_angle/2)
-  bend_mid_y: pcb_shoulder+shoulder_radius*(1-cos(rear_angle/2))
-  bend_end_x: land_x+shoulder_radius*sin(rear_angle)
-  bend_end_y: pcb_shoulder+shoulder_radius*(1-cos(rear_angle))
+  rear_screw_y: 77
 
 templates:
   alpha_row:
     $params: [OUTER, SECOND, THIRD, FOURTH, INNER]
-    key.spread: cx
+    key: { spread: cx, splay: -3.5 }
     columns:
       OUTER.key:
+        splay: 0
         column_net: C1
         mirror.column_net: C10
       SECOND.key:
         column_net: C2
         mirror.column_net: C9
-        splay: -splay
       THIRD.key:
         column_net: C3
         mirror.column_net: C8
-        splay: -splay
       FOURTH.key:
         column_net: C4
         mirror.column_net: C7
-        splay: -splay
       INNER.key:
+        splay: 0
         column_net: C5
         mirror.column_net: C6
   wide_alpha_row:
@@ -82,7 +61,7 @@ templates:
     columns.OUTER.key:
       width: wide_key
       tags: wide
-    columns.SECOND.key.spread: wide_spread
+    columns.SECOND.key.spread: (cx+wide_key)/2
 
 points:
   key.origin: [-cx/2, -cy/2]
@@ -96,21 +75,22 @@ points:
     r2:
       $extends: templates.wide_alpha_row
       $args: [a, s, d, f, g]
-      # Outward stagger gives the splayed MBK corners clearance at 17 mm row pitch.
-      anchor: { ref: r1_q_top, shift: [-0.25, -cy] }
+      # Outward stagger gives MBK keycap corners clearance, about 1mm?
+      anchor: { ref: r1_q_top, shift: [-0.25, -alpha_row_pitch] }
       mirror: &center_axis { ref: ref_center }
       rows.home.row_net: R2
     r3:
       $extends: templates.alpha_row
       $args: [z, x, c, v, b]
-      anchor: { ref: r1_q_top, shift: [(cx-wide_key)/2-1.5, -2cy] }
+      anchor: { ref: r1_q_top, shift: [-0.5, -2alpha_row_pitch] }
       mirror: *center_axis
       rows.bottom.row_net: R3
-      columns.SECOND.key.splay: -0.5splay
-      columns.THIRD.key.splay: -1.25splay
-      columns.FOURTH.key.splay: -1.25splay
+      columns.OUTER.key.shift: [(wide_key-cx)/2, 0]
+      columns.SECOND.key.spread: (cx+wide_key)/2
     r4:
-      anchor: { ref: r2_f_home, shift: [-u-1.93, -2u-3.05] }
+      anchor:
+        - { ref: r2_f_home, shift: [-u-1.93, -2u-3.05] }
+        - { orient: 10.5, shift: [0, alpha_row_pitch-cy], rotate: -10.5 }
       mirror: *center_axis
       rows.thumb.row_net: R4
       columns:
@@ -125,7 +105,7 @@ points:
           column_net: C5
           mirror.column_net: C6
           width: wide_key
-          spread: wide_spread
+          spread: (cx+wide_key)/2
           tags: wide
 
     ref_mcu.anchor: { ref: r1_q_top, shift: [usb_reach-pcb_side, -mcu_y] }
@@ -156,32 +136,32 @@ outlines:
       segments:
         - type: line
           points:
-            - { ref: *outer_left, shift: [shoulder_x, pcb_corner-pcb_shoulder] }
-            - { ref: *outer_left, shift: [shoulder_x, -pcb_shoulder] }
-            - { ref: *outer_left, shift: [land_x, -pcb_shoulder] }
+            - { ref: *outer_left, shift: [pcb_corner-pcb_side, pcb_corner-pcb_shoulder] }
+            - { ref: *outer_left, shift: [pcb_corner-pcb_side, -pcb_shoulder] }
+            - { ref: *outer_left, shift: [pcb_corner-pcb_side+7.5, -pcb_shoulder] }
         - type: arc
           points:
-            - { ref: *outer_left, shift: [bend_mid_x, -bend_mid_y] }
-            - { ref: *outer_left, shift: [bend_end_x, -bend_end_y] }
+            - { ref: *outer_left, shift: [20, -pcb_shoulder-1.2] }
+            - { ref: *outer_left, shift: [45, -pcb_shoulder-4.7] }
         - type: line
           points:
-            - { ref: &center ref_center, shift: [-center_join, -rear_join_y] }
+            - { ref: &center ref_center, shift: [-u/2, -rear_screw_y-4] }
         - type: arc
           points:
-            - { ref: *center, shift: [0, -rear_tip] }
-            - { ref: *center, shift: [center_join, -rear_join_y] }
+            - { ref: *center, shift: [0, -rear_screw_y-5] }
+            - { ref: *center, shift: [u/2, -rear_screw_y-4] }
         - type: line
           points:
-            - { ref: *outer_right, shift: [bend_end_x, -bend_end_y] }
+            - { ref: *outer_right, shift: [45, -pcb_shoulder-4.7] }
         - type: arc
           points:
-            - { ref: *outer_right, shift: [bend_mid_x, -bend_mid_y] }
-            - { ref: *outer_right, shift: [land_x, -pcb_shoulder] }
+            - { ref: *outer_right, shift: [20, -pcb_shoulder-1.2] }
+            - { ref: *outer_right, shift: [pcb_corner-pcb_side+7.5, -pcb_shoulder] }
         - type: line
           points:
-            - { ref: *outer_right, shift: [shoulder_x, -pcb_shoulder] }
+            - { ref: *outer_right, shift: [pcb_corner-pcb_side, -pcb_shoulder] }
             - ref: *outer_right
-              shift: [shoulder_x, pcb_corner-pcb_shoulder]
+              shift: [pcb_corner-pcb_side, pcb_corner-pcb_shoulder]
   top_case_gap: # the PCB outline plus the case clearance
     - { name: pcb, expand: case_clearance, joints: pointy }
 
