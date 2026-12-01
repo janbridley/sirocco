@@ -370,7 +370,12 @@ def route_mcu_columns(mcu: Part, vias: dict, taps: dict, copper: Copper) -> None
                 jog_start,
                 jog_end,
                 *clipped_bends(
-                    (jog_end, Vec2(upright_x, jog_end.y), Vec2(upright_x, rise.y), rise),
+                    (
+                        jog_end,
+                        Vec2(upright_x, jog_end.y),
+                        Vec2(upright_x, rise.y),
+                        rise,
+                    ),
                     (lower_clip, upper_clip),
                 ),
             ]
@@ -613,9 +618,9 @@ def main() -> None:
         copper.entries.append(
             '(zone (net 0) (net_name "") (layers "F.Cu" "B.Cu") '
             '(name "Rear-left screw head") (hatch edge 0.5) '
-            '(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) '
-            '(copperpour not_allowed) (footprints allowed)) '
-            f'(polygon (pts {outline})))'
+            "(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) "
+            "(copperpour not_allowed) (footprints allowed)) "
+            f"(polygon (pts {outline})))"
         )
         # KiCad clips the ground pours to the outline and cutouts.
         xs, ys = zip(*(point for _, start, end in edges for point in (start, end)))
