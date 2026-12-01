@@ -17,10 +17,10 @@ COLUMNS = tuple(f"C{i}" for i in range(1, 11))
 THUMB_COLUMNS = {"C3", "C4", "C5", "C6", "C7", "C8"}
 MCU_COLUMN_PADS = ("11", "23", "10", "22", "9", "21", "8", "3", "4", "5")
 BACK_COLUMN_ORDER = ("C8", "C9", "C10", "C6", "C7")
-BACK_COLUMN_PITCH = 0.70
-BACK_COLUMN_CROSSING = Vec2(79, 55.70)
-BACK_COLUMN_EAST_LANE = Vec2(128.3, 51.55)
-OUTER_COLUMN_TAP_Y = 47.35
+BACK_COLUMN_PITCH = 0.80
+BACK_COLUMN_CROSSING = Vec2(79, 55.50)
+BACK_COLUMN_EAST_LANE = Vec2(128.3, 51.35)
+OUTER_COLUMN_TAP_Y = 47.15
 RIGHT_COLUMN_TAP_Y = {
     "C6": BACK_COLUMN_EAST_LANE.y + 3 * BACK_COLUMN_PITCH,
     "C7": BACK_COLUMN_EAST_LANE.y + 4 * BACK_COLUMN_PITCH,
@@ -202,7 +202,7 @@ def row_junction(key: Key) -> Vec2:
 def row_feed_via(second_key: Key) -> Vec2:
     """Align the west row feed with the second switch's row tap."""
     # Give R3 more clearance from the C1 front-copper escape.
-    x = -1.0 if second_key.cathode.net == "R3" else -0.85
+    x = -1.19 if second_key.cathode.net == "R3" else -0.85
     return Vec2(x, row_junction(second_key).y)
 
 
@@ -215,7 +215,8 @@ def route_row_halves(keys: list[Key], copper: Copper) -> tuple[Vec2, Vec2]:
     first_east = keys[middle]
     right_port = row_junction(first_east)
     if net in ("R1", "R2"):
-        via_offset = 3.5 if net == "R1" else 5.15
+        # The R2 bridge lane passes between the center and contact drills.
+        via_offset = 3.5 if net == "R1" else 5.26
         right_port = Vec2(row_port(first_east).x - via_offset, right_port.y)
     for index, (half, port) in enumerate(
         ((keys[:middle], left_port), (keys[middle:], right_port))
@@ -393,7 +394,7 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
         (pad,) = terminals(mcu, net, pad_numbers[net])
         upper_bank = net in ("C6", "C7")
         offset = BACK_COLUMN_PITCH * index
-        escape = Vec2(pad.x, 46.4 if upper_bank else 62.9)
+        escape = Vec2(pad.x, 46.56 if upper_bank else 62.9)
         lead = Vec2(7, 42.2 + offset)
         departure = Vec2(pad.x, lead.y + (lead.x - pad.x) / 2)
         rise = Vec2(17, lead.y)
@@ -433,7 +434,7 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
     pitch = 0.70
     for index, (net, number) in enumerate(zip(ROWS[:3], ("1", "15", "2"), strict=True)):
         (pad,) = terminals(mcu, net, number)
-        lane_x = -13.2 + index * pitch
+        lane_x = -13.33 + index * pitch
         lane_y = 62.1 - index * pitch
         # Nest the 45° corners with the same perpendicular clearance as the straights.
         clip = 0.70 + (2 - index) * pitch * (2 - math.sqrt(2))
@@ -485,7 +486,7 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     trace("BAT+", FRONT, bat_mcu, bat_via)
     trace("BAT+", BACK, fuse_via, bat_source)
 
-    gnd_via = Vec2(1.5, gnd_right.y)
+    gnd_via = Vec2(1.60, gnd_right.y)
     connector_via = gnd_source + (0, 2.3)
     for via in (gnd_via, connector_via):
         copper.via("GND", via)
@@ -532,8 +533,8 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     start_dx = 13 - center.x
     start_radius = Vec2(start_dx, -math.sqrt(shoulder.radius**2 - start_dx**2))
     for net, mcu_via, destination, inset, split_x in (
-        ("BAT+", bat_via, fuse_via, 1.85, 84.5),
-        ("GND", gnd_via, connector_via, 1.00, 87.5),
+        ("BAT+", bat_via, fuse_via, 2.31, 84.5),
+        ("GND", gnd_via, connector_via, 1.16, 87.5),
     ):
         radius = shoulder.radius + inset
         start = center + start_radius.normalize(radius)
@@ -573,7 +574,7 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
     bend_offset = spacing * (math.sqrt(2) - 1)
     reset_lane = -12.3
     ground_lane = reset_lane + spacing
-    reset_crossing = -8.8
+    reset_crossing = -8.9
     ground_crossing = reset_crossing + spacing
     reset_bend = -3.15  # Clear the anode on the outermost alpha switch.
     reset_corner = Vec2(reset_lane, reset_bend)
@@ -617,8 +618,8 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
         width=width,
     )
 
-    # Pass between the alignment holes to tie the two reset pads together.
-    reset_switch_y = (reset_left.y + gnd_switch_left.y) / 2
+    # Pass between the alignment holes, outside the ground pads' 0.50 mm clearance.
+    reset_switch_y = gnd_switch_left.y - 1.16
     reset_entry = Vec2(reset_left.x, reset_switch_y)
     copper.trace(
         "RESET",

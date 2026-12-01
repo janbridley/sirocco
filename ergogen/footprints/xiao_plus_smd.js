@@ -31,6 +31,9 @@ module.exports = {
         ${options} ${p[`P${number}`].name ? p[`P${number}`] : ""})`;
     const radius = "(roundrect_rratio 0.1)";
     const chamfer = `${radius} (chamfer_ratio 0.35) (chamfer top_left bottom_left)`;
+    // Keep the supplier's centers and lengths. Narrow the 0.95 mm edge lands
+    // to leave 0.41 mm between the interleaved pads on a 1.27 mm pitch.
+    const edgePadWidth = 0.86;
     // Center Seeed's STEP castellation grid on the footprint's land grid.
     const modelOffset = "6.1114 -1.7407 0.25";
     return `
@@ -44,12 +47,12 @@ module.exports = {
           (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
         ${
       castellatedPads.map(([x, y], i) =>
-        pad(i + 1, x, y, 0, 2.032, 0.95, "roundrect", radius)
+        pad(i + 1, x, y, 0, 2.032, edgePadWidth, "roundrect", radius)
       ).join("\n")
     }
         ${
       plusPads.map(([x, y], i) =>
-        pad(i + 15, x, y, y < 0 ? 180 : 0, 1.232, 0.95, "roundrect", chamfer)
+        pad(i + 15, x, y, y < 0 ? 180 : 0, 1.232, edgePadWidth, "roundrect", chamfer)
       ).join("\n")
     }
         ${

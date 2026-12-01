@@ -1,0 +1,15 @@
+(version 1)
+
+(rule "Fabrication clearances"
+  (constraint clearance (min 0.40mm))
+  (constraint hole_clearance (min 0.40mm))
+  (constraint hole_to_hole (min 0.40mm))
+  (constraint edge_clearance (min 0.50mm)))
+
+(rule "RESET copper clearance"
+  (condition "A.NetName == 'RESET' || B.NetName == 'RESET'")
+  (constraint clearance (min 0.50mm)))
+
+(rule "Battery supply and ground clearance"
+  (condition "(A.NetName == 'BAT+' && B.NetName == 'GND') || (A.NetName == 'GND' && B.NetName == 'BAT+')")
+  (constraint clearance (min 0.50mm)))
