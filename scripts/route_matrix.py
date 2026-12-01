@@ -458,7 +458,7 @@ def route_power(mcu: Part, fuse: Part, connector: Part, copper: Copper) -> Vec2:
         if net == "BAT+":
             turn = Vec2(via.x, 60.1)
             path.to(turn, turn + (1.08, 1.08))
-        start = Vec2(13.15, 67.45 + offset)
+        start = Vec2(13.15, 67.9 + offset)
         bend = Vec2(29.35, 69.05 + offset)
         split = Vec2(split_x, bend.y + (split_x - bend.x) * 0.165)
         origin = path.at
@@ -544,6 +544,34 @@ def edge_cuts(board: list) -> Iterator[OutlineEdge]:
             yield tag, start, end
 
 
+def add_rear_screw_keepouts(board: list, copper: Copper) -> None:
+    # Even the flat sides of the polygon clear each 2.25 mm head by 0.30 mm.
+    radius = 2.57
+    for reference in ("H4", "H6"):
+        screw = next(
+            footprint
+            for footprint in children(board, "footprint")
+            if footprint[1] == "Mounting_Hole"
+            and any(
+                field[1:3] == [Symbol("reference"), reference]
+                for field in children(footprint, "fp_text")
+            )
+        )
+        _, x, y, *_ = next(children(screw, "at"))
+        outline = " ".join(
+            f"(xy {x + radius * math.cos(angle):.6f} "
+            f"{y + radius * math.sin(angle):.6f})"
+            for angle in (math.tau * index / 32 for index in range(32))
+        )
+        copper.entries.append(
+            '(zone (net 0) (net_name "") (layers "F.Cu" "B.Cu") '
+            f'(name "Screw head {reference}") (hatch edge 0.5) '
+            "(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) "
+            "(copperpour not_allowed) (footprints allowed)) "
+            f"(polygon (pts {outline})))"
+        )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Unrouted Ergogen .kicad_pcb")
@@ -597,31 +625,7 @@ def main() -> None:
         junction = route_power(mcu, fuse, connector, copper)
         route_reset(mcu, footprints["Panasonic_EVQPUC02K"], junction, copper)
         route_swd(mcu, footprints["SWD_Probe"], copper)
-        # Keep copper out from beneath the rear-left screw head on both faces.
-        screw = next(
-            footprint
-            for footprint in children(board, "footprint")
-            if footprint[1] == "Mounting_Hole"
-            and any(
-                field[1:3] == [Symbol("reference"), "H4"]
-                for field in children(footprint, "fp_text")
-            )
-        )
-        _, x, y, *_ = next(children(screw, "at"))
-        # A 32-sided polygon at this radius clears the 2.25 mm head by 0.25 mm.
-        keepout_radius = 2.52
-        outline = " ".join(
-            f"(xy {x + keepout_radius * math.cos(angle):.6f} "
-            f"{y + keepout_radius * math.sin(angle):.6f})"
-            for angle in (math.tau * index / 32 for index in range(32))
-        )
-        copper.entries.append(
-            '(zone (net 0) (net_name "") (layers "F.Cu" "B.Cu") '
-            '(name "Rear-left screw head") (hatch edge 0.5) '
-            "(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) "
-            "(copperpour not_allowed) (footprints allowed)) "
-            f"(polygon (pts {outline})))"
-        )
+        add_rear_screw_keepouts(board, copper)
         # KiCad clips the ground pours to the outline and cutouts.
         xs, ys = zip(*(point for _, start, end in edges for point in (start, end)))
         left, right = min(xs) - 2, max(xs) + 2

@@ -33,6 +33,7 @@ units:
   mcu_width: 18.542
   usb_reach: 12.0755 # from the XIAO footprint origin to the outer face of its USB port
   pcb_shoulder: mcu_y+mcu_width/2+mcu_edge_clearance+rear_extension
+  rear_outer_screw_y: 64.8
   rear_screw_y: 77
 
 templates:
@@ -126,9 +127,9 @@ points:
         shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset],
       }
     # Keep the rear screw heads clear of the thumb keycaps.
-    screw_bottom_left.anchor: { ref: ref_center, shift: [-83, -64.5] }
+    screw_bottom_left.anchor: { ref: ref_center, shift: [-83, -rear_outer_screw_y] }
     screw_bottom_center.anchor: { ref: ref_center, shift: [0, -rear_screw_y] }
-    screw_bottom_right.anchor: { ref: ref_center, shift: [83, -64.5] }
+    screw_bottom_right.anchor: { ref: ref_center, shift: [83, -rear_outer_screw_y] }
 
 outlines:
   pcb:
