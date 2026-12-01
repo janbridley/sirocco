@@ -9,8 +9,8 @@ const drcPath = "build/route-drc.json";
 const drc = JSON.parse(fs.readFileSync(drcPath, "utf8"));
 check(
   drc.violations.length === 0 && drc.unconnected_items.length === 0,
-  `KiCad DRC found ${drc.violations.length} violations and ` +
-    `${drc.unconnected_items.length} unconnected items in ${drcPath}`,
+  `KiCad DRC found ${drc.violations.length} violations and `
+    + `${drc.unconnected_items.length} unconnected items in ${drcPath}`,
 );
 console.log("KiCad DRC passed with zero violations and zero unconnected items");
 
@@ -23,15 +23,23 @@ const footprints = board.split("(footprint \"").slice(1).map(block => {
   // Mounting holes and the bare SWD probe pads are fabricated into the board.
   if (type !== "Mounting_Hole" && type !== "SWD_Probe") {
     const flags = block.match(/\(attr\s+([^)]*)\)/)?.[1].trim().split(/\s+/) ?? [];
-    for (const flag of ["dnp", "exclude_from_bom", "exclude_from_pos_files", "board_only"]) {
-      check(!flags.includes(flag), `${reference} (${type}) must be assembled, found ${flag}`);
+    for (
+      const flag of ["dnp", "exclude_from_bom", "exclude_from_pos_files", "board_only"]
+    ) {
+      check(
+        !flags.includes(flag),
+        `${reference} (${type}) must be assembled, found ${flag}`,
+      );
     }
     if (flags.includes("smd") || /\(pad\s+"[^"]*"\s+smd\b/.test(block)) {
       check(
         /^[^"]+" \(layer "B\.Cu"\)/.test(block),
         `${reference} must be assembled on the bottom`,
       );
-      check(block.includes('(layer "B.CrtYd")'), `${reference} must have a back courtyard`);
+      check(
+        block.includes("(layer \"B.CrtYd\")"),
+        `${reference} must have a back courtyard`,
+      );
     }
   }
   const pads = {};
@@ -115,13 +123,15 @@ for (const [name, point] of keys) {
   expectNetPad(colrow, `${matchingDiode[0].reference}.2`);
   expectNetPad(row_net, `${matchingDiode[0].reference}.1`);
 }
-for (const [type, pins] of [
-  ["XIAO_nRF52840_Plus_SMD", controllerPins],
-  ["JST_S2B-PH-SM4-TB", batteryPins],
-  ["Fuse_1206_3216Metric", fusePins],
-  ["Panasonic_EVQPUC02K", resetPins],
-  ["SWD_Probe", { 1: "SWDIO", 2: "SWDCLK", 3: "GND", 4: "3V3" }],
-]) {
+for (
+  const [type, pins] of [
+    ["XIAO_nRF52840_Plus_SMD", controllerPins],
+    ["JST_S2B-PH-SM4-TB", batteryPins],
+    ["Fuse_1206_3216Metric", fusePins],
+    ["Panasonic_EVQPUC02K", resetPins],
+    ["SWD_Probe", { 1: "SWDIO", 2: "SWDCLK", 3: "GND", 4: "3V3" }],
+  ]
+) {
   const { reference } = one(type);
   for (const [pad, net] of Object.entries(pins)) {
     expectNetPad(net, `${reference}.${pad}`);

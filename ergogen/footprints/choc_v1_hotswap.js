@@ -21,7 +21,9 @@ module.exports = {
     return `
       (footprint "CPG135001S30_Choc_V1" (layer "B.Cu") ${p.at}
         (attr smd)
-        (fp_rect (start ${-5.2 - p.socket_x} ${-9.25 + p.socket_y}) (end ${10.2 - p.socket_x} ${-0.145 + p.socket_y})
+        (fp_rect (start ${-5.2 - p.socket_x} ${-9.25 + p.socket_y}) (end ${
+      10.2 - p.socket_x
+    } ${-0.145 + p.socket_y})
           (stroke (width 0.05) (type solid)) (fill none) (layer "B.CrtYd"))
         (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
           (effects (font (size 0.8 0.8) (thickness 0.12)) (justify mirror)))

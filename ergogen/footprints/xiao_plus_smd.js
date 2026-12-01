@@ -42,7 +42,11 @@ module.exports = {
     // Clear it by at least 2 mm on both layers, with extra room at the module end.
     // Chamfer the outboard corner along the front-layer thumb column fan-out.
     const antennaKeepout = [
-      [6.55, 6.525], [-3.60, 6.525], [-3.60, 15.60], [2.9255, 15.60], [6.55, 11.975],
+      [6.55, 6.525],
+      [-3.60, 6.525],
+      [-3.60, 15.60],
+      [2.9255, 15.60],
+      [6.55, 11.975],
     ];
     // Shift the battery lands inboard, retaining their size and covering the module pads.
     const batteryLandX = -5.217823;
@@ -65,9 +69,16 @@ module.exports = {
         // Pads 11–14 need more lead coverage at the inner edge. Keep the
         // outer edge fixed by moving the center half the added length.
         const innerExtension = number >= 11 ? 0.15 : 0;
-        return pad(number, x, y - innerExtension / 2, 0,
-          2.032 + innerExtension, edgePadWidth, "roundrect",
-          `${radius} ${number === 13 ? solid : ""}`.trim());
+        return pad(
+          number,
+          x,
+          y - innerExtension / 2,
+          0,
+          2.032 + innerExtension,
+          edgePadWidth,
+          "roundrect",
+          `${radius} ${number === 13 ? solid : ""}`.trim(),
+        );
       }).join("\n")
     }
         ${
@@ -81,7 +92,9 @@ module.exports = {
       ).join("\n")
     }
         ${pad(28, batteryLandX, -0.993988, 90, 2.5, 1.1, "roundrect", radius)}
-        ${pad(29, batteryLandX, 1.006012, 90, 2.5, 1.1, "roundrect", `${radius} ${solid}`)}
+        ${
+      pad(29, batteryLandX, 1.006012, 90, 2.5, 1.1, "roundrect", `${radius} ${solid}`)
+    }
         (zone (net 0) (net_name "") (layers "F.Cu" "B.Cu")
           (name "XIAO antenna")
           (hatch edge 0.5)
@@ -89,7 +102,9 @@ module.exports = {
           (min_thickness 0.25)
           (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed)
             (copperpour not_allowed) (footprints allowed))
-          (polygon (pts ${antennaKeepout.map(([x, y]) => `(xy ${p.eaxy(x, y)})`).join(" ")})))
+          (polygon (pts ${
+      antennaKeepout.map(([x, y]) => `(xy ${p.eaxy(x, y)})`).join(" ")
+    })))
         (model "\${KIPRJMOD}/XIAO-nRF52840.step"
           (offset (xyz ${modelOffset})) (scale (xyz 1 1 1)) (rotate (xyz -90 0 90)))
       )`;

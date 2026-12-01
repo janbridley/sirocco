@@ -115,10 +115,16 @@ points:
     # Leave 0.90 mm from the actuator tip to the PCB edge for assembly.
     ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-3.65] }
     screw_top_left.anchor:
-      { ref: r1_q_top, shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset] }
+      {
+        ref: r1_q_top,
+        shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset],
+      }
     screw_top_center.anchor: { ref: ref_center, shift: [0, 5.5] }
     screw_top_right.anchor:
-      { ref: mirror_r1_q_top, shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset] }
+      {
+        ref: mirror_r1_q_top,
+        shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset],
+      }
     # Keep the rear screw heads clear of the thumb keycaps.
     screw_bottom_left.anchor: { ref: ref_center, shift: [-83, -64.5] }
     screw_bottom_center.anchor: { ref: ref_center, shift: [0, -rear_screw_y] }
@@ -138,7 +144,10 @@ outlines:
       segments:
         - type: line
           points:
-            - { ref: *outer_left, shift: [pcb_corner-pcb_side, pcb_corner-pcb_shoulder] }
+            - {
+                ref: *outer_left,
+                shift: [pcb_corner-pcb_side, pcb_corner-pcb_shoulder],
+              }
             - { ref: *outer_left, shift: [pcb_corner-pcb_side, -pcb_shoulder] }
             - { ref: *outer_left, shift: [pcb_corner-pcb_side+7.5, -pcb_shoulder] }
         - type: arc
@@ -180,14 +189,34 @@ outlines:
     - { what: circle, where: /^screw_top_(left|right)$/, radius: 2.45 }
     - { what: circle, where: /^screw_bottom_(left|right)$/, radius: 3 }
     # Join the outboard rear bosses to the thumb walls with 3 mm wide webs.
-    - { what: rectangle, where: screw_bottom_left, size: [4.5, 3], adjust: { shift: [2.25, 0] } }
-    - { what: rectangle, where: screw_bottom_right, size: [4.5, 3], adjust: { shift: [-2.25, 0] } }
+    - {
+        what: rectangle,
+        where: screw_bottom_left,
+        size: [4.5, 3],
+        adjust: { shift: [2.25, 0] },
+      }
+    - {
+        what: rectangle,
+        where: screw_bottom_right,
+        size: [4.5, 3],
+        adjust: { shift: [-2.25, 0] },
+      }
   switch_cutouts:
     - { what: rectangle, where: *switches, size: 14 }
   choc_v1_pin_cutouts:
     - { what: circle, where: *switches, radius: 2 }
-    - { what: circle, where: *switches, radius: 1.2, adjust: { shift: [-5.5, 0], resist: true } }
-    - { what: circle, where: *switches, radius: 1.2, adjust: { shift: [5.5, 0], resist: true } }
+    - {
+        what: circle,
+        where: *switches,
+        radius: 1.2,
+        adjust: { shift: [-5.5, 0], resist: true },
+      }
+    - {
+        what: circle,
+        where: *switches,
+        radius: 1.2,
+        adjust: { shift: [5.5, 0], resist: true },
+      }
   socket_cutouts:
     - what: rectangle
       where: *switches
