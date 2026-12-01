@@ -144,7 +144,7 @@ class Copper:
 
     def via(self, net: str, at: Vec2) -> None:
         self.entries.append(
-            f"(via (at {at.x:.6f} {at.y:.6f}) (size 0.55) (drill 0.30) "
+            f"(via (at {at.x:.6f} {at.y:.6f}) (size 0.62) (drill 0.30) "
             f'(layers "{FRONT}" "{BACK}") (net {self.net_ids[net]}))'
         )
 

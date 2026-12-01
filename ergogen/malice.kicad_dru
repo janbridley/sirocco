@@ -6,6 +6,14 @@
   (constraint hole_to_hole (min 0.40mm))
   (constraint edge_clearance (min 0.50mm)))
 
+(rule "Via annular ring"
+  (condition "A.Type == 'Via'")
+  (constraint annular_width (min 0.15mm)))
+
+(rule "Via to track clearance"
+  (condition "(A.Type == 'Via' && B.Type == 'Track') || (A.Type == 'Track' && B.Type == 'Via')")
+  (constraint clearance (min 0.38mm)))
+
 (rule "RESET copper clearance"
   (condition "A.NetName == 'RESET' || B.NetName == 'RESET'")
   (constraint clearance (min 0.50mm)))
