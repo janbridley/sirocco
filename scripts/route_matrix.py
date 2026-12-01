@@ -2,12 +2,13 @@
 
 import argparse
 import math
+import re
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
 from ezdxf.math import ConstructionArc, Vec2
-from sexpdata import Symbol, loads
+from sexpdata import ExpectClosingBracket, ExpectSExp, Parser, Symbol
 
 if __package__:
     from .kicad_sexp import children
@@ -36,12 +37,12 @@ RIGHT_COLUMN_TAP_Y = {
 @dataclass(frozen=True)
 class Pad:
     center: Vec2
-    rotation: float  # KiCad angle, in degrees
+    footprint_rotation: float  # KiCad angle, in degrees
     net: str
 
     def offset(self, x: float, y: float) -> Vec2:
-        """Locate a point in the pad's frame, with board Y increasing down."""
-        return self.center + Vec2(x, y).rotate_deg(-self.rotation)
+        """Apply a footprint-local offset from the pad center."""
+        return self.center + Vec2(x, y).rotate_deg(-self.footprint_rotation)
 
 
 @dataclass(frozen=True)
@@ -65,10 +66,9 @@ def footprint_pads(footprint: list):
         net = next(children(pad, "net"), None)
         if net is None:
             continue
-        _, dx, dy, *pad_angle = next(children(pad, "at"))
-        # The exported pad angle already includes the footprint rotation.
+        dx, dy = next(children(pad, "at"))[1:3]
         center = origin + Vec2(dx, dy).rotate_deg(-rotation)
-        yield pad[1], Pad(center, pad_angle[0] if pad_angle else 0, net[-1])
+        yield pad[1], Pad(center, rotation, net[-1])
 
 
 def read_keys(board: list) -> list[Key]:
@@ -602,7 +602,9 @@ def route_swd(footprints: dict[str, list], copper: Copper) -> None:
     (swdio,) = terminals(mcu, "SWDIO", "24")
     via_x = swdio.x - 1.6
     for net, source_number, probe_number in (
-        ("SWDIO", "24", "1"), ("SWDCLK", "25", "2"), ("GND", "27", "3"),
+        ("SWDIO", "24", "1"),
+        ("SWDCLK", "25", "2"),
+        ("GND", "27", "3"),
     ):
         (source,) = terminals(mcu, net, source_number)
         (pad,) = terminals(probe, net, probe_number)
@@ -727,9 +729,20 @@ def main() -> None:
     if len(pcb_paths) != 2:
         parser.error("Output must be separate from input")
     text = args.input.read_text().rstrip()
-    board = loads(text, nil=None, true=None)
-    if board[0] != Symbol("kicad_pcb") or any(
-        next(children(board, tag), None) for tag in ("segment", "arc", "via")
+    opening = re.match(r"(?:\s|;[^\n]*\n)*\(", text)
+    if opening is None:
+        parser.error("Input must begin with a KiCad board expression")
+    try:
+        # Start inside the root list so the parser returns its closing position.
+        closing, board = Parser(text, nil=None, true=None).parse_sexp(opening.end())
+    except (ExpectClosingBracket, ExpectSExp, AttributeError, IndexError):
+        parser.error("Input contains an invalid KiCad board expression")
+    if closing != len(text) - 1 or text[closing] != ")":
+        parser.error("Input must end at the KiCad board's closing parenthesis")
+    if (
+        not board
+        or board[0] != Symbol("kicad_pcb")
+        or any(next(children(board, tag), None) for tag in ("segment", "arc", "via"))
     ):
         parser.error("Input must be an unrouted KiCad board")
     try:
@@ -760,8 +773,10 @@ def main() -> None:
         pour = " ".join(
             f"(xy {x:.6f} {y:.6f})"
             for x, y in (
-                (min(xs) - 2, min(ys) - 2), (max(xs) + 2, min(ys) - 2),
-                (max(xs) + 2, max(ys) + 2), (min(xs) - 2, max(ys) + 2),
+                (min(xs) - 2, min(ys) - 2),
+                (max(xs) + 2, min(ys) - 2),
+                (max(xs) + 2, max(ys) + 2),
+                (min(xs) - 2, max(ys) + 2),
             )
         )
         for layer in (FRONT, BACK):
@@ -803,7 +818,9 @@ def main() -> None:
     except (KeyError, StopIteration, ValueError) as exc:
         parser.error(str(exc) or "Incomplete footprint or outline data")
     # Append tracks and vias to leave the generated footprints and outline intact.
-    args.output.write_text(text[:-1] + "\n  " + "\n  ".join(copper.entries) + "\n)\n")
+    args.output.write_text(
+        text[:closing] + "\n  " + "\n  ".join(copper.entries) + "\n)\n"
+    )
 
 
 if __name__ == "__main__":
