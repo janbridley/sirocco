@@ -25,7 +25,7 @@ units:
   pcb_side: wide_wall/2+2.1 # side setback for the staggered bottom-row socket
   pcb_front: wall_width/2+3 # ledge for the reset switch
   pcb_corner: 1.25
-  front_screw_y: pcb_front-2.5 # leave a rim around the two outer screw heads
+  front_screw_inset: 3 # hole center offset from both edges at each front corner
   rear_extension: 2.5 # board material beyond the MCU shoulder and the rear screw head
   mcu_edge_clearance: 0.70 # copper clearance at the rear shoulder
   mcu_y: 56.7
@@ -113,12 +113,11 @@ points:
     ref_battery_connector.anchor: { ref: ref_center, shift: [0, -69.2] }
     # Leave 0.55 mm of laminate between the front locating drill and the routed edge.
     ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-2.30] }
-    # Both sockets extend farther to the right, including on the mirrored half.
     screw_top_left.anchor:
-      { ref: r1_q_top, shift: [-7.25, front_screw_y], resist: true }
+      { ref: r1_q_top, shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset] }
     screw_top_center.anchor: { ref: ref_center, shift: [0, 5.5] }
     screw_top_right.anchor:
-      { ref: mirror_r1_q_top, shift: [-7.25, front_screw_y], resist: true }
+      { ref: mirror_r1_q_top, shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset] }
     screw_bottom_left.anchor: { ref: ref_center, shift: [-80, -64.5] }
     screw_bottom_center.anchor: { ref: ref_center, shift: [0, -rear_screw_y] }
     screw_bottom_right.anchor: { ref: ref_center, shift: [80, -64.5] }
