@@ -41,6 +41,30 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
     if len(exported) != len(rows):
         raise SystemExit("KiCad placement export contains duplicate designators")
 
+    bottom_calibrations = MATRIX_BASE_ANGLES.keys() | {
+        (footprint, part) for footprint, part, side in X_OFFSETS_MM if side == "bottom"
+    }
+    calibrated = ROTATION_OFFSETS.keys() | bottom_calibrations
+    for row in rows:
+        reference = row["Ref"]
+        footprint, part = package = packages[reference]
+        if package not in calibrated and any(
+            footprint == expected_footprint or part == expected_part
+            for expected_footprint, expected_part in calibrated
+        ):
+            raise SystemExit(
+                f"No CPL calibration for {reference}: {footprint} ({part})"
+            )
+        if package in bottom_calibrations and row["Side"].lower() != "bottom":
+            raise SystemExit(
+                f"CPL calibration for {reference} requires bottom placement"
+            )
+    if missing := calibrated.difference(packages.values()):
+        descriptions = ", ".join(
+            f"{footprint} ({part})" for footprint, part in sorted(missing)
+        )
+        raise SystemExit(f"Missing calibrated parts from CPL: {descriptions}")
+
     with output.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
