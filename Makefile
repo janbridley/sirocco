@@ -1,4 +1,4 @@
-.PHONY: build route test gerber checked-board
+.PHONY: build route test gerber bom checked-board
 PYTHON ?= .venv/bin/python
 build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/S2B-PH-SM4-TB.step build/models/HS_CPG135001S30_Choc.step
 	npm run build
@@ -23,7 +23,10 @@ checked-board: build
 	node scripts/test.js
 	$(PYTHON) scripts/key_gaps.py
 
-gerber: checked-board
+bom: checked-board
+	$(PYTHON) scripts/export_bom.py build/ergogen/pcbs/malice.kicad_pcb build/malice-bom.csv
+
+gerber: bom
 	sh scripts/export_gerbers.sh build/ergogen/pcbs/malice.kicad_pcb build/malice-gerbers.zip
 	@echo 'JLCDFM scan requires a manual upload of build/malice-gerbers.zip at https://jlcdfm.com/'
 
