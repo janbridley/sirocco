@@ -18,19 +18,23 @@ for name, point in points.items():
     cap = box(-half_width, -half_height, half_width, half_height)
     caps[name] = translate(rotate(cap, point["r"]), point["x"], point["y"])
 
-# Measure neighbors within 1.25u center-to-center, including the wider thumb spacing.
+minimum_clearance = 0.45  # mm
+nearby_clearance = 2.0  # mm
+# Compare cap edges for every pair, including corner-to-corner neighbors.
 gaps = sorted(
     (a.distance(b), left, right)
     for (left, a), (right, b) in combinations(caps.items(), 2)
-    if a.centroid.distance(b.centroid) <= 1.25 * units["u"]
 )
 if not gaps:
-    raise SystemExit("No adjacent keycaps found")
+    raise SystemExit("Expected at least two keycaps")
 minimum, left, right = gaps[0]
-distances = [gap for gap, _, _ in gaps]
-print(
-    f"MBK gaps ({len(gaps)} pairs): mean {mean(distances):.2f}, "
-    f"median {median(distances):.2f}, min {minimum:.2f} mm ({left}, {right})"
-)
-if minimum < 1e-9:
-    raise SystemExit("Adjacent keycaps touch or overlap")
+print(f"MBK minimum gap across {len(gaps)} pairs: {minimum:.2f} mm ({left}, {right})")
+if minimum < minimum_clearance:
+    raise SystemExit(f"MBK gap below {minimum_clearance:.2f} mm: {left} and {right}")
+
+nearby = [gap for gap, _, _ in gaps if gap < nearby_clearance]
+if nearby:
+    print(
+        f"MBK gaps below {nearby_clearance:.1f} mm ({len(nearby)} pairs): "
+        f"mean {mean(nearby):.2f} mm, median {median(nearby):.2f} mm"
+    )
