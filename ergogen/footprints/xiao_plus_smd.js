@@ -82,6 +82,12 @@ module.exports = {
           (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
         (fp_circle (center 9.90 -7.62) (end 10.20 -7.62)
           (stroke (width 0) (type solid)) (fill solid) (layer "B.SilkS"))
+        (fp_line (start -3.60 -10.54) (end -3.60 -11.76)
+          (stroke (width 0.17) (type solid)) (layer "B.SilkS"))
+        (fp_line (start -4.02 -11.28) (end -3.60 -11.76)
+          (stroke (width 0.17) (type solid)) (layer "B.SilkS"))
+        (fp_line (start -3.18 -11.28) (end -3.60 -11.76)
+          (stroke (width 0.17) (type solid)) (layer "B.SilkS"))
         (fp_text user "USB" (at -6 -11.15 ${p.r}) (layer "B.SilkS")
           (effects (font (size 1 1) (thickness 0.17)) (justify mirror)))
         ${
