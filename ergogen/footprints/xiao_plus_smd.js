@@ -73,7 +73,7 @@ module.exports = {
       (footprint "XIAO_nRF52840_Plus_SMD" (layer "B.Cu") ${p.at}
         (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
           (effects (font (size 1 1) (thickness 0.15)) (justify mirror)))
-        (property "LCSC" "C9900282874" (at 0 0) (layer "B.Fab")
+        (property "LCSC" "C48405120" (at 0 0) (layer "B.Fab")
           (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
         (attr smd)
         (fp_rect (start -9.55 -12.35) (end 9.55 10.65)

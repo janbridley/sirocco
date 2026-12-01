@@ -7,14 +7,12 @@ from pathlib import Path
 ROTATION_OFFSETS = {
     # The catalog actuator points right at zero degrees. Malice faces it forward.
     ("Panasonic_EVQPUC02K", "C79174"): 90,
-    # Turn the catalog lead rows to match the bottom-side XIAO lands.
-    ("XIAO_nRF52840_Plus_SMD", "C9900282874"): 90,
 }
 
-# JLCDFM's bottom view mirrors CPL X. Move the catalog leads 0.48 mm right
-# in that view to align with the carrier lands.
-X_OFFSETS_MM = {
-    ("XIAO_nRF52840_Plus_SMD", "C9900282874", "bottom"): -0.48,
+# Use the KiCad placement for Seeed SKU 102010672 until its JLCPCB preview
+# confirms the catalog origin and rotation.
+NOMINAL_BOTTOM_PACKAGES = {
+    ("XIAO_nRF52840_Plus_SMD", "C48405120"),
 }
 
 # On the bottom, JLCDFM interprets the matrix splay in the opposite direction.
@@ -41,29 +39,27 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
     if len(exported) != len(rows):
         raise SystemExit("KiCad placement export contains duplicate designators")
 
-    bottom_calibrations = MATRIX_BASE_ANGLES.keys() | {
-        (footprint, part) for footprint, part, side in X_OFFSETS_MM if side == "bottom"
-    }
-    calibrated = ROTATION_OFFSETS.keys() | bottom_calibrations
+    bottom_packages = MATRIX_BASE_ANGLES.keys() | NOMINAL_BOTTOM_PACKAGES
+    known_packages = ROTATION_OFFSETS.keys() | bottom_packages
     for row in rows:
         reference = row["Ref"]
         footprint, part = package = packages[reference]
-        if package not in calibrated and any(
+        if package not in known_packages and any(
             footprint == expected_footprint or part == expected_part
-            for expected_footprint, expected_part in calibrated
+            for expected_footprint, expected_part in known_packages
         ):
             raise SystemExit(
-                f"No CPL calibration for {reference}: {footprint} ({part})"
+                f"No CPL placement rule for {reference}: {footprint} ({part})"
             )
-        if package in bottom_calibrations and row["Side"].lower() != "bottom":
+        if package in bottom_packages and row["Side"].lower() != "bottom":
             raise SystemExit(
-                f"CPL calibration for {reference} requires bottom placement"
+                f"CPL placement for {reference} must be on the bottom"
             )
-    if missing := calibrated.difference(packages.values()):
+    if missing := known_packages.difference(packages.values()):
         descriptions = ", ".join(
             f"{footprint} ({part})" for footprint, part in sorted(missing)
         )
-        raise SystemExit(f"Missing calibrated parts from CPL: {descriptions}")
+        raise SystemExit(f"Missing expected parts from CPL: {descriptions}")
 
     with output.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
@@ -71,9 +67,6 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
         for row in rows:
             package = packages[row["Ref"]]
             side = row["Side"].lower()
-            x = row["PosX"]
-            if x_offset := X_OFFSETS_MM.get((*package, side)):
-                x = f"{float(x) + x_offset:.6f}"
             rotation = row["Rot"]
             offset = ROTATION_OFFSETS.get(package, 0)
             if side == "bottom" and package in MATRIX_BASE_ANGLES:
@@ -84,7 +77,7 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
             writer.writerow(
                 [
                     row["Ref"],
-                    x,
+                    row["PosX"],
                     row["PosY"],
                     row["Side"].capitalize(),
                     rotation,
