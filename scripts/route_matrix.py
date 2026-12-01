@@ -408,8 +408,8 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
         if around_antenna:
             # Turn together below the antenna, then rise outside its east edge.
             lane_offset = (index - 3) * BACK_COLUMN_PITCH
-            lower_y = 62.4 + lane_offset
-            upright_x = 12.4 + lane_offset
+            lower_y = 62.18 + lane_offset
+            upright_x = 14.95 + lane_offset
             # Keep the same perpendicular spacing through both 45° bends.
             clip_offset = lane_offset * (2 - math.sqrt(2))
             lower_clip = 1.2 + clip_offset
@@ -480,7 +480,7 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
     # Follow the top and outboard edges of the antenna keepout on back copper.
     # Switch layers below the keepout to cross the rising column pair.
     (pad,) = terminals(mcu, "R4", "16")
-    via = Vec2(11.55, 60.6)
+    via = Vec2(14.05, 60.7)
     target = row_junction(targets["R4"][0])
     copper.trace(
         "R4",
@@ -488,11 +488,13 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
         pad,
         (pad.x, 49.4),
         (pad.x + 0.6, 50.0),
-        (11.2, 50.0),
-        (via.x, 50.35),
+        (via.x - 0.6, 50.0),
+        (via.x, 50.6),
         via,
     )
     copper.via("R4", via)
+    # Give the return current a nearby path between the two ground pours.
+    copper.via("GND", Vec2(13.1, 61.25))
     copper.trace("R4", FRONT, via, jog(via, target, axial_first=True), target)
     copper.via("R4", target)
 
@@ -516,11 +518,11 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     raw_corner = jog(raw_fuse, raw_source, axial_first=True)
     trace("BAT_RAW", BACK, raw_fuse, raw_corner, raw_source)
 
-    # Escape between the inside pads and the antenna, then follow the
-    # lower board edge together on front copper.
+    # Run BAT+ inboard of the antenna on front copper and GND on back.
+    # Bring the pair together below the keepout before following the board edge.
     via_x = 3.90
     bat_via = Vec2(via_x, bat_mcu.y - 1.7)
-    gnd_via = Vec2(via_x, gnd_right.y + 1.7)
+    gnd_via = Vec2(via_x, 61.95)
     fuse_via = bat_source + (0, 2)
     connector_via = gnd_source + (0, 2.3)
     for net, via in (
@@ -539,9 +541,9 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     trace("GND", BACK, gnd_edge, junction, gnd_left)
     trace("GND", BACK, junction, jog(junction, gnd_right, axial_first=True), gnd_right)
 
-    # Separate the two parallel front copper escapes before they reach the lower bank.
-    bat_lane = bat_via + (1.08, 2.1)
-    trace("BAT+", FRONT, bat_via, jog(bat_via, bat_lane, axial_first=True), bat_lane)
+    bat_turn = Vec2(bat_via.x, 60.1)
+    bat_lane = bat_turn + (1.08, 1.08)
+    trace("BAT+", FRONT, bat_via, bat_turn, bat_lane)
 
     # Follow the lower-left Edge.Cuts arc and the straight edge into the
     # battery area. The concentric arcs keep the pair evenly spaced.
@@ -786,34 +788,6 @@ def main() -> None:
                 "(connect_pads (clearance 0.5)) (min_thickness 0.25) "
                 "(fill yes (thermal_gap 0.5) (thermal_bridge_width 0.35) "
                 f"(island_removal_mode 0)) (polygon (pts {pour})))"
-            )
-
-        # Hold the pour back from the antenna. The footprint's own rule area
-        # already keeps copper out of the antenna itself; this keeps the much
-        # larger plane a further margin away without moving any trace.
-        antenna_zone = next(children(mcu, "zone"))
-        antenna_outline = next(children(antenna_zone, "polygon"))
-        antenna_pts = list(children(next(children(antenna_outline, "pts")), "xy"))
-        ax = [point[1] for point in antenna_pts]
-        ay = [point[2] for point in antenna_pts]
-        margin = 2.5
-        setback = " ".join(
-            f"(xy {x:.6f} {y:.6f})"
-            for x, y in (
-                (min(ax) - margin, min(ay) - margin),
-                (max(ax) + margin, min(ay) - margin),
-                (max(ax) + margin, max(ay) + margin),
-                (min(ax) - margin, max(ay) + margin),
-            )
-        )
-        for layer in (FRONT, BACK):
-            copper.entries.append(
-                f'(zone (net 0) (net_name "") (layer "{layer}") '
-                '(name "Antenna pour setback") (hatch edge 0.5) '
-                "(connect_pads (clearance 0)) (min_thickness 0.25) "
-                "(keepout (tracks allowed) (vias allowed) (pads allowed) "
-                f"(copperpour not_allowed) (footprints allowed)) "
-                f"(polygon (pts {setback})))"
             )
     except (KeyError, StopIteration, ValueError) as exc:
         parser.error(str(exc) or "Incomplete footprint or outline data")

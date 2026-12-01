@@ -38,9 +38,14 @@ module.exports = {
     const edgePadWidth = 0.86;
     // Turn Seeed's STEP in plane for KiCad's back-side model transform.
     const modelOffset = "-6.1114 1.7407 0.25";
-    // Reserve copper clearance beyond the Plus antenna on both layers.
-    // Stop short of the two castellated banks.
-    const antennaKeepout = [[6.3, 7.25], [-2.7, 7.25], [-2.7, 13.1], [6.3, 13.1]];
+    // Seeed's Plus v1.1 ANT1 body spans local x 0.20 to 3.40 and y 8.61 to 10.21.
+    // Clear it by at least 2 mm on both layers, with extra room at the module end.
+    // Chamfer the outboard corner along the front-layer thumb column fan-out.
+    const antennaKeepout = [
+      [6.55, 6.525], [-3.60, 6.525], [-3.60, 15.60], [2.9255, 15.60], [6.55, 11.975],
+    ];
+    // Shift the battery lands inboard, retaining their size and covering the module pads.
+    const batteryLandX = -5.217823;
     return `
       (footprint "XIAO_nRF52840_Plus_SMD" (layer "B.Cu") ${p.at}
         (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
@@ -75,8 +80,8 @@ module.exports = {
         pad(i + 24, x, y, 0, 1.7, 1.7, "circle", i + 24 === 27 ? solid : "")
       ).join("\n")
     }
-        ${pad(28, -5.517823, -0.993988, 90, 2.5, 1.1, "roundrect", radius)}
-        ${pad(29, -5.517823, 1.006012, 90, 2.5, 1.1, "roundrect", `${radius} ${solid}`)}
+        ${pad(28, batteryLandX, -0.993988, 90, 2.5, 1.1, "roundrect", radius)}
+        ${pad(29, batteryLandX, 1.006012, 90, 2.5, 1.1, "roundrect", `${radius} ${solid}`)}
         (zone (net 0) (net_name "") (layers "F.Cu" "B.Cu")
           (name "XIAO antenna")
           (hatch edge 0.5)
