@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
-from ezdxf.math import ConstructionArc, Vec2
+from ezdxf.math import Vec2
 from sexpdata import ExpectClosingBracket, ExpectSExp, Parser, Symbol
 
 if __package__:
@@ -30,7 +30,7 @@ BACK_COLUMN_PITCH = 0.80
 BACK_COLUMN_CROSSING = Vec2(79, 55.50)
 BACK_COLUMN_EAST_LANE = Vec2(128.3, 51.35)
 OUTER_COLUMN_TAP_Y = 47.15
-OutlineEdge = tuple[Vec2, Vec2, Vec2 | None]
+OutlineEdge = tuple[str, Vec2, Vec2]
 Point = Vec2 | tuple[float, float]
 
 RIGHT_COLUMN_TAP_Y = {
@@ -132,17 +132,6 @@ class Copper:
                     f'(width {width:.2f}) (layer "{layer}") (net {self.net_ids[net]}))'
                 )
 
-    def arc(
-        self, net: str, layer: str, start: Vec2, mid: Vec2, end: Vec2, *, width: float
-    ) -> None:
-        geometry = " ".join(
-            f"({tag} {point.x:.6f} {point.y:.6f})"
-            for tag, point in (("start", start), ("mid", mid), ("end", end))
-        )
-        self.entries.append(
-            f'(arc {geometry} (width {width:.2f}) (layer "{layer}") (net {self.net_ids[net]}))'
-        )
-
     def via(self, net: str, at: Vec2) -> None:
         self.entries.append(
             f"(via (at {at.x:.6f} {at.y:.6f}) (size 0.62) (drill 0.30) "
@@ -170,11 +159,6 @@ class TracePath:
     def via(self) -> TracePath:
         self.copper.via(self.net, self.at)
         self.layer = BACK if self.layer == FRONT else FRONT
-        return self
-
-    def arc_to(self, mid: Vec2, end: Vec2) -> TracePath:
-        self.copper.arc(self.net, self.layer, self.at, mid, end, width=self.width)
-        self.at = end
         return self
 
 
@@ -283,8 +267,8 @@ def route_rows(edges, rows, entries, copper: Copper) -> None:
     left, right = ports["R1"]
     cutout = [
         p.y
-        for start, end, mid in edges
-        if mid is None and all(left.x < p.x < right.x for p in (start, end))
+        for tag, start, end in edges
+        if tag == "gr_line" and all(left.x < p.x < right.x for p in (start, end))
         for p in (start, end)
     ]
     if not cutout:
@@ -435,7 +419,7 @@ def route_mcu_rows(mcu: Part, entries: dict[str, Vec2], copper: Copper) -> None:
     copper.via("GND", Vec2(13.1, 61.25))
 
 
-def route_power(edges, mcu: Part, fuse: Part, connector: Part, copper: Copper) -> Vec2:
+def route_power(mcu: Part, fuse: Part, connector: Part, copper: Copper) -> Vec2:
     raw_source = connector.pad("1", "BAT_RAW")
     raw_fuse = fuse.pad("1", "BAT_RAW")
     bat_source = fuse.pad("2", "BAT+")
@@ -458,45 +442,22 @@ def route_power(edges, mcu: Part, fuse: Part, connector: Part, copper: Copper) -
     copper.path("GND", BACK, gnd_edge, 0.50).to(junction, gnd_left)
     copper.path("GND", BACK, junction, 0.50).jog_to(gnd_right, first="axial")
 
-    # Follow the lower-left Edge.Cuts arc and the straight edge into the
-    # battery area. The concentric arcs keep the pair evenly spaced.
-    for start, end, mid in edges:
-        left, right = sorted((start, end), key=lambda point: point.x)
-        if mid is not None and left.x < 0 < right.x < fuse_via.x and left.y > 60:
-            shoulder = ConstructionArc.from_3p(left, right, mid)
-            break
-    else:
-        raise ValueError("Expected the lower-left board shoulder arc")
-    for start, end, mid in edges:
-        start, end = sorted((start, end), key=lambda point: point.x)
-        if mid is None and start.isclose(right, abs_tol=0.001) and end.x > start.x:
-            slope = (end.y - start.y) / (end.x - start.x)
-            break
-    else:
-        raise ValueError("Expected the straight edge below the thumb keys")
-
-    # Start the concentric arcs on the same radius line.
-    center = shoulder.center
-    start_dx = 13 - center.x
-    start_radius = Vec2(start_dx, -math.sqrt(shoulder.radius**2 - start_dx**2))
-    for net, source, via, destination, pad, inset, split_x in (
-        ("BAT+", bat_mcu, bat_via, fuse_via, bat_source, 2.31, 84.5),
-        ("GND", gnd_right, gnd_via, connector_via, gnd_source, 1.16, 87.5),
+    # Two shallow, parallel runs follow the shoulder and clear the thumb sockets.
+    for net, source, via, destination, pad, offset, split_x in (
+        ("BAT+", bat_mcu, bat_via, fuse_via, bat_source, 0, 84.5),
+        ("GND", gnd_right, gnd_via, connector_via, gnd_source, 1.15, 87.5),
     ):
         path = copper.path(net, BACK, source, 0.50).jog_to(via, first="axial").via()
         if net == "BAT+":
             turn = Vec2(via.x, 60.1)
             path.to(turn, turn + (1.08, 1.08))
-        radius = shoulder.radius + inset
-        start = center + start_radius.normalize(radius)
-        end = center + (right - center).normalize(radius)
-        mid = center + (start.lerp(end) - center).normalize(radius)
-        split = Vec2(split_x, end.y + (split_x - end.x) * slope)
-
-        # Use matching 1:2 diagonals into the shoulder arcs.
+        start = Vec2(13.15, 67.45 + offset)
+        bend = Vec2(29.35, 69.05 + offset)
+        split = Vec2(split_x, bend.y + (split_x - bend.x) * 0.165)
         origin = path.at
+        # Match the 1:2 diagonals leading into the parallel runs.
         turn = Vec2(origin.x, start.y - (start.x - origin.x) / 2)
-        path.to(turn, start).arc_to(mid, end).to(split)
+        path.to(turn, start, bend, split)
         path.jog_to(destination, first="diagonal").via().to(pad)
     return junction
 
@@ -566,8 +527,7 @@ def edge_cuts(board: list) -> Iterator[OutlineEdge]:
                 continue
             start = Vec2(next(children(edge, "start"))[1:])
             end = Vec2(next(children(edge, "end"))[1:])
-            mid = Vec2(next(children(edge, "mid"))[1:]) if tag == "gr_arc" else None
-            yield start, end, mid
+            yield tag, start, end
 
 
 def main() -> None:
@@ -620,11 +580,11 @@ def main() -> None:
         route_mcu_rows(mcu, entries, copper)
         fuse = footprints["Fuse_1206_3216Metric"]
         connector = footprints["JST_S2B-PH-SM4-TB"]
-        junction = route_power(edges, mcu, fuse, connector, copper)
+        junction = route_power(mcu, fuse, connector, copper)
         route_reset(mcu, footprints["Panasonic_EVQPUC02K"], junction, copper)
         route_swd(mcu, footprints["SWD_Probe"], copper)
         # KiCad clips the ground pours to the outline and cutouts.
-        xs, ys = zip(*(point for start, end, _ in edges for point in (start, end)))
+        xs, ys = zip(*(point for _, start, end in edges for point in (start, end)))
         left, right = min(xs) - 2, max(xs) + 2
         top, bottom = min(ys) - 2, max(ys) + 2
         corners = (left, top), (right, top), (right, bottom), (left, bottom)
