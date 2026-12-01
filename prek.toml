@@ -1,0 +1,50 @@
+[[repos]]
+repo = "https://github.com/astral-sh/ruff-pre-commit"
+rev = "v0.17.6"
+hooks = [
+  { id = "ruff-check", args = ["--fix"] },
+  # Python only. Markdown is left to dprint below.
+  { id = "ruff-format", types_or = ["python", "pyi"] },
+]
+
+[[repos]]
+repo = "local"
+[[repos.hooks]]
+id = "dprint"
+name = "dprint fmt"
+language = "system"
+entry = "dprint fmt --allow-no-files --fail-on-change"
+types_or = ["javascript", "jsx", "ts", "tsx", "json", "markdown", "toml", "yaml"]
+require_serial = true
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  # Fixers
+  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], stage_fixed = true },
+  { id = "end-of-file-fixer", stage_fixed = true },
+  { id = "mixed-line-ending", args = ["--fix=lf"], stage_fixed = true },
+  { id = "fix-byte-order-marker", stage_fixed = true },
+  # Syntax and sanity checks
+  { id = "check-json" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+  { id = "check-merge-conflict" },
+  { id = "check-case-conflict" },
+  { id = "check-illegal-windows-names" },
+  { id = "check-symlinks" },
+  { id = "destroyed-symlinks" },
+  { id = "check-executables-have-shebangs" },
+  { id = "check-shebang-scripts-are-executable" },
+  { id = "check-added-large-files" },
+  { id = "check-vcs-permalinks" },
+  { id = "detect-private-key" },
+  { id = "forbid-new-submodules" },
+]
+
+[[repos]]
+repo = "meta"
+hooks = [
+  { id = "check-hooks-apply" },
+  { id = "check-useless-excludes" },
+]

@@ -1,0 +1,28 @@
+{
+  "markdown": {
+    "lineWidth": 88,
+    "emphasisKind": "asterisks",
+    "strongKind": "asterisks",
+    "textWrap": "always"
+  },
+  "json": { "indentWidth": 2 },
+  "typescript": {
+    "lineWidth": 88,
+    "indentWidth": 2,
+    "quoteStyle": "alwaysDouble"
+  },
+  "yaml": {
+    "printWidth": 88,
+    "indentWidth": 2,
+    "quotes": "preferDouble"
+  },
+  "excludes": ["**/*-lock.json"],
+  "plugins": [
+    "https://plugins.dprint.dev/markdown-0.19.0.wasm",
+    "https://plugins.dprint.dev/typescript-0.96.1.wasm",
+    "https://plugins.dprint.dev/ruff-0.4.5.wasm",
+    "https://plugins.dprint.dev/json-0.20.0.wasm",
+    "https://plugins.dprint.dev/toml-0.7.0.wasm",
+    "https://plugins.dprint.dev/g-plane/pretty_yaml-v0.6.0.wasm"
+  ]
+}
