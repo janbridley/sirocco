@@ -190,7 +190,7 @@ outlines:
     - what: rectangle
       where: *switches
       # Point the anode toward the switch contacts while leaving room for a socket.
-      adjust: &diode_adjust { shift: [7, -3], rotate: 90, resist: true }
+      adjust: &diode_adjust { shift: [-6.48, 4.3], rotate: 90, resist: true }
       size: [5.2, 2.4]
       fillet: 0.5
 

@@ -198,6 +198,11 @@ def row_junction(key: Key) -> Vec2:
     return key.cathode.offset(-7.3, -0.7)
 
 
+def row_feed_via(second_key: Key) -> Vec2:
+    """Align the west row feed with the second switch's row tap."""
+    return Vec2(-0.85, row_junction(second_key).y)
+
+
 def route_row_halves(keys: list[Key], copper: Copper) -> tuple[Vec2, Vec2]:
     """Run stairstep trunks below the switch drills and tap the cathodes."""
     middle = len(keys) // 2
@@ -213,18 +218,21 @@ def route_row_halves(keys: list[Key], copper: Copper) -> tuple[Vec2, Vec2]:
         ((keys[:middle], left_port), (keys[middle:], right_port))
     ):
         junctions = {port}
-        if index == 0 and net != "R4":
-            junctions.add(row_port(half[0]))
+        west_alpha = index == 0 and net != "R4"
+        feed_via = row_feed_via(half[1]) if west_alpha else None
+        if feed_via is not None:
+            junctions.add(feed_via)
         for key in half:
             cathode = key.cathode
             junction = row_junction(key)
+            if feed_via is not None and key is half[0]:
+                junction = Vec2(junction.x, feed_via.y)
             copper.trace(net, BACK, cathode.center, cathode.offset(-0.7, -0.7), junction)
             junctions.add(junction)
         # Keep the west alpha jogs clear of the column bundle. Elsewhere
         # take the step on the south side of the switch drills.
-        north_step = index == 0 and net != "R4"
         for start, end in pairwise(sorted(junctions, key=lambda point: (point.x, point.y))):
-            axial_first = start.y < end.y if north_step else start.y > end.y
+            axial_first = start.y < end.y if west_alpha else start.y > end.y
             copper.trace(net, BACK, start, jog(start, end, axial_first=axial_first), end)
     return left_port, right_port
 
@@ -410,7 +418,7 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
     # Tap the west end of each row. R1 is the outside lane so R2 and R3
     # can turn off in order without crossing the rest of the bundle.
     targets = {
-        net: min(
+        net: sorted(
             (key for key in keys if key.cathode.net == net),
             key=lambda key: key.cathode.center.x,
         )
@@ -423,21 +431,19 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
         lane_y = 62.1 - index * pitch
         # Nest the 45° corners with the same perpendicular clearance as the straights.
         clip = 0.70 + (2 - index) * pitch * (2 - math.sqrt(2))
-        target = row_port(targets[net])
-        via = target + (-3.75, -1.85)
+        via = row_feed_via(targets[net][1])
         copper.trace(
             net, FRONT, pad, (pad.x, lane_y + 0.60), (pad.x - 0.60, lane_y),
             (lane_x + clip, lane_y), (lane_x, lane_y - clip),
             (lane_x, via.y + 1), (lane_x + 1, via.y), via,
         )
         copper.via(net, via)
-        copper.trace(net, BACK, via, jog(via, target, axial_first=False), target)
 
     # Go outside the lower pad bank and antenna keepout on front copper.
     # Change layers beyond the power escape, north of the mounting screw.
     (pad,) = terminals(mcu, "R4", "16")
     via = Vec2(15, 61.8)
-    target = row_junction(targets["R4"])
+    target = row_junction(targets["R4"][0])
     copper.trace(
         "R4", FRONT, pad, (pad.x, 66.2), (pad.x + 0.60, 66.8), (10, 66.8), via
     )
