@@ -1,4 +1,4 @@
-"""Route Malice's switch matrix, MCU columns, battery, ground, and reset."""
+"""Route Malice's switch matrix, MCU, battery, ground, and reset."""
 
 import argparse
 import math
@@ -394,6 +394,45 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
             copper.trace(net, FRONT, tap, target)
 
 
+def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
+    # Tap the west end of each row. R1 is the outside lane so R2 and R3
+    # can turn off in order without crossing the rest of the bundle.
+    targets = {
+        net: min(
+            (key.cathode.center for key in keys if key.cathode.net == net),
+            key=lambda center: center.x,
+        )
+        for net in ROWS
+    }
+    pitch = 0.70
+    for index, (net, number) in enumerate(zip(ROWS[:3], ("1", "15", "2"), strict=True)):
+        (pad,) = terminals(mcu, net, number)
+        lane_x = -13.2 + index * pitch
+        lane_y = 62.1 - index * pitch
+        # Nest the 45° corners with the same perpendicular clearance as the straights.
+        clip = 0.70 + (2 - index) * pitch * (2 - math.sqrt(2))
+        target = targets[net]
+        via = target + (-3.75, -1.85)
+        copper.trace(
+            net, FRONT, pad, (pad.x, lane_y + 0.60), (pad.x - 0.60, lane_y),
+            (lane_x + clip, lane_y), (lane_x, lane_y - clip),
+            (lane_x, via.y + 1), (lane_x + 1, via.y), via,
+        )
+        copper.via(net, via)
+        copper.trace(net, BACK, via, jog(via, target, axial_first=False), target)
+
+    # Go outside the lower pad bank and antenna keepout on front copper.
+    # Change layers beyond the power escape, north of the mounting screw.
+    (pad,) = terminals(mcu, "R4", "16")
+    via = Vec2(15, 61.8)
+    target = targets["R4"]
+    copper.trace(
+        "R4", FRONT, pad, (pad.x, 66.2), (pad.x + 0.60, 66.8), (10, 66.8), via
+    )
+    copper.via("R4", via)
+    copper.trace("R4", BACK, via, jog(via, target, axial_first=True), target)
+
+
 def route_power(board: list, footprints: dict[str, list], copper: Copper) -> None:
     mcu = footprints[MCU]
     fuse = footprints["Fuse_1206_3216Metric"]
@@ -602,7 +641,9 @@ def main() -> None:
         footprints = {
             footprint[1]: footprint for footprint in children(board, "footprint")
         }
-        route_mcu_columns(footprints[MCU], keys, copper)
+        mcu = footprints[MCU]
+        route_mcu_columns(mcu, keys, copper)
+        route_mcu_rows(mcu, keys, copper)
         route_power(board, footprints, copper)
         route_reset(footprints, copper)
     except (KeyError, StopIteration, ValueError) as exc:
