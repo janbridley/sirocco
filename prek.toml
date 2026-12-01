@@ -10,6 +10,14 @@ hooks = [
 [[repos]]
 repo = "local"
 [[repos.hooks]]
+id = "render-bom"
+name = "render BOM"
+language = "script"
+entry = "scripts/render_bom.py"
+pass_filenames = false
+always_run = true
+
+[[repos.hooks]]
 id = "dprint"
 name = "dprint fmt"
 language = "system"
