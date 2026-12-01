@@ -31,8 +31,8 @@ module.exports = {
         (size ${width} ${height}) (layers "B.Cu" "B.Paste" "B.Mask")
         ${options} ${p[`P${number}`].name ? p[`P${number}`] : ""})`;
     const radius = "(roundrect_rratio 0.1)";
-    // Keep the supplier's centers and lengths. Narrow the 0.95 mm edge lands
-    // to leave 0.41 mm between the interleaved pads on a 1.27 mm pitch.
+    // Narrow the 0.95 mm edge lands to leave 0.41 mm between the
+    // interleaved pads on a 1.27 mm pitch.
     const edgePadWidth = 0.86;
     // Turn Seeed's STEP in plane for KiCad's back-side model transform.
     const modelOffset = "-6.1114 1.7407 0.25";
@@ -48,9 +48,14 @@ module.exports = {
         (fp_rect (start -3.81 -12.065) (end 3.81 -5.715)
           (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
         ${
-      castellatedPads.map(([x, y], i) =>
-        pad(i + 1, x, y, 0, 2.032, edgePadWidth, "roundrect", radius)
-      ).join("\n")
+      castellatedPads.map(([x, y], i) => {
+        const number = i + 1;
+        // Pads 11–14 need more lead coverage at the inner edge. Keep the
+        // outer edge fixed by moving the center half the added length.
+        const innerExtension = number >= 11 ? 0.15 : 0;
+        return pad(number, x, y - innerExtension / 2, 0,
+          2.032 + innerExtension, edgePadWidth, "roundrect", radius);
+      }).join("\n")
     }
         ${
       plusPads.map(([x, y], i) =>
