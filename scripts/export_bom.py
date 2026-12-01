@@ -5,9 +5,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from sexpdata import loads
-
 from kicad_sexp import children
+from sexpdata import loads
 
 
 def export_bom(board_path: Path, output: Path) -> None:
@@ -20,16 +19,36 @@ def export_bom(board_path: Path, output: Path) -> None:
         }
         if attributes & {"exclude_from_bom", "dnp"}:
             continue
-        fields = {str(text[1]): text[2] for text in children(footprint, "fp_text")}
-        fields.update(
-            {prop[1].lower(): prop[2] for prop in children(footprint, "property")}
-        )
-        reference = fields["reference"]
         package = footprint[1]
-        part = fields.get("lcsc", "")
-        groups[fields.get("value") or package, package, part].append(reference)
+        texts = {str(text[1]): text[2] for text in children(footprint, "fp_text")}
+        properties = {
+            prop[1].lower(): prop[2] for prop in children(footprint, "property")
+        }
+        legacy_reference = texts.get("reference")
+        property_reference = properties.get("reference")
+        if (
+            legacy_reference
+            and property_reference
+            and legacy_reference != property_reference
+        ):
+            raise SystemExit(
+                f"Conflicting references on {package}: "
+                f"{legacy_reference!r} and {property_reference!r}"
+            )
+        reference = legacy_reference or property_reference
+        if not reference:
+            raise SystemExit(f"Missing reference on {package}")
+
+        part = properties.get("lcsc", texts.get("lcsc", "")).strip()
         if not part:
             missing_parts.append(reference)
+        value = properties.get("value", texts.get("value")) or package
+        groups[value, package, part].append(reference)
+
+    if missing_parts:
+        raise SystemExit(
+            f"BOM entries without LCSC part numbers: {', '.join(missing_parts)}"
+        )
 
     with output.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
@@ -40,8 +59,6 @@ def export_bom(board_path: Path, output: Path) -> None:
             writer.writerow(
                 [value, ",".join(references), package, part, len(references)]
             )
-    if missing_parts:
-        print(f"BOM entries without LCSC part numbers: {', '.join(missing_parts)}")
 
 
 if __name__ == "__main__":

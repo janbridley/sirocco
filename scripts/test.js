@@ -20,12 +20,19 @@ const board = fs.readFileSync(boardPath, "utf8");
 const footprints = board.split("(footprint \"").slice(1).map(block => {
   const type = block.split("\"")[0];
   const reference = block.match(/\(fp_text reference "([^"]+)"/)?.[1];
-  if (/\(attr [^)]*\bsmd\b/.test(block)) {
-    check(
-      /^[^"]+" \(layer "B\.Cu"\)/.test(block),
-      `${reference} must be assembled on the bottom`,
-    );
-    check(block.includes('(layer "B.CrtYd")'), `${reference} must have a back courtyard`);
+  // Mounting holes and the bare SWD probe pads are fabricated into the board.
+  if (type !== "Mounting_Hole" && type !== "SWD_Probe") {
+    const flags = block.match(/\(attr\s+([^)]*)\)/)?.[1].trim().split(/\s+/) ?? [];
+    for (const flag of ["dnp", "exclude_from_bom", "exclude_from_pos_files", "board_only"]) {
+      check(!flags.includes(flag), `${reference} (${type}) must be assembled, found ${flag}`);
+    }
+    if (flags.includes("smd") || /\(pad\s+"[^"]*"\s+smd\b/.test(block)) {
+      check(
+        /^[^"]+" \(layer "B\.Cu"\)/.test(block),
+        `${reference} must be assembled on the bottom`,
+      );
+      check(block.includes('(layer "B.CrtYd")'), `${reference} must have a back courtyard`);
+    }
   }
   const pads = {};
   const padNets = [];
