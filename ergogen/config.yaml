@@ -119,9 +119,10 @@ points:
     screw_top_center.anchor: { ref: ref_center, shift: [0, 5.5] }
     screw_top_right.anchor:
       { ref: mirror_r1_q_top, shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset] }
-    screw_bottom_left.anchor: { ref: ref_center, shift: [-80, -64.5] }
+    # Keep the rear screw heads clear of the thumb keycaps.
+    screw_bottom_left.anchor: { ref: ref_center, shift: [-83, -64.5] }
     screw_bottom_center.anchor: { ref: ref_center, shift: [0, -rear_screw_y] }
-    screw_bottom_right.anchor: { ref: ref_center, shift: [80, -64.5] }
+    screw_bottom_right.anchor: { ref: ref_center, shift: [83, -64.5] }
 
 outlines:
   pcb:
