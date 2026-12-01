@@ -1,4 +1,4 @@
-.PHONY: build route test gerber bom checked-board
+.PHONY: build route test gerber bom cpl checked-board
 PYTHON ?= .venv/bin/python
 build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/S2B-PH-SM4-TB.step build/models/HS_CPG135001S30_Choc.step
 	npm run build
@@ -26,7 +26,15 @@ checked-board: build
 bom: checked-board
 	$(PYTHON) scripts/export_bom.py build/ergogen/pcbs/malice.kicad_pcb build/malice-bom.csv
 
-gerber: bom
+cpl: bom
+	@set -eu; tmp=$$(mktemp -d build/.cpl.XXXXXX); \
+	  trap 'rm -rf "$$tmp"' EXIT; \
+	  kicad-cli pcb export pos --format csv --units mm --side both --exclude-dnp \
+	    --output "$$tmp/positions.csv" build/ergogen/pcbs/malice.kicad_pcb; \
+	  $(PYTHON) scripts/export_cpl.py "$$tmp/positions.csv" build/malice-bom.csv "$$tmp/cpl.csv"; \
+	  mv -f "$$tmp/cpl.csv" build/malice-cpl.csv
+
+gerber: cpl
 	sh scripts/export_gerbers.sh build/ergogen/pcbs/malice.kicad_pcb build/malice-gerbers.zip
 	@echo 'JLCDFM scan requires a manual upload of build/malice-gerbers.zip at https://jlcdfm.com/'
 

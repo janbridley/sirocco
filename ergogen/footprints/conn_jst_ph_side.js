@@ -17,6 +17,8 @@ module.exports = {
       (footprint "JST_S2B-PH-SM4-TB" (layer "B.Cu") ${p.at}
         (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
           (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
+        (property "LCSC" "C295747" (at 0 0) (layer "B.Fab")
+          (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
         (attr smd)
         (fp_rect (start -3.95 -3.2) (end 3.95 4.4)
           (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
