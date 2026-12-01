@@ -5,8 +5,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from route_matrix import children
 from sexpdata import loads
+
+from kicad_sexp import children
 
 
 def export_bom(board_path: Path, output: Path) -> None:

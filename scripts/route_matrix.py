@@ -9,6 +9,11 @@ from pathlib import Path
 from ezdxf.math import ConstructionArc, Vec2
 from sexpdata import Symbol, loads
 
+if __package__:
+    from .kicad_sexp import children
+else:
+    from kicad_sexp import children
+
 FRONT = "F.Cu"
 BACK = "B.Cu"
 MCU = "XIAO_nRF52840_Plus_SMD"
@@ -49,11 +54,6 @@ class Key:
     @property
     def column_via(self) -> Vec2:
         return self.column.offset(0, 1.9)
-
-
-def children(node: list, name: str):
-    tag = Symbol(name)
-    return (part for part in node if isinstance(part, list) and part and part[0] == tag)
 
 
 def footprint_pads(footprint: list):
