@@ -231,13 +231,19 @@ def route_row_halves(keys: list[Key], copper: Copper) -> tuple[Vec2, Vec2]:
             junction = row_junction(key)
             if feed_via is not None and key is half[0]:
                 junction = Vec2(junction.x, feed_via.y)
-            copper.trace(net, BACK, cathode.center, cathode.offset(-0.7, -0.7), junction)
+            copper.trace(
+                net, BACK, cathode.center, cathode.offset(-0.7, -0.7), junction
+            )
             junctions.add(junction)
         # Keep the west alpha jogs clear of the column bundle. Elsewhere
         # take the step on the south side of the switch drills.
-        for start, end in pairwise(sorted(junctions, key=lambda point: (point.x, point.y))):
+        for start, end in pairwise(
+            sorted(junctions, key=lambda point: (point.x, point.y))
+        ):
             axial_first = start.y < end.y if west_alpha else start.y > end.y
-            copper.trace(net, BACK, start, jog(start, end, axial_first=axial_first), end)
+            copper.trace(
+                net, BACK, start, jog(start, end, axial_first=axial_first), end
+            )
     return left_port, right_port
 
 
@@ -440,9 +446,16 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
         clip = 0.70 + (2 - index) * pitch * (2 - math.sqrt(2))
         via = row_feed_via(targets[net][1])
         copper.trace(
-            net, FRONT, pad, (pad.x, lane_y + 0.60), (pad.x - 0.60, lane_y),
-            (lane_x + clip, lane_y), (lane_x, lane_y - clip),
-            (lane_x, via.y + 1), (lane_x + 1, via.y), via,
+            net,
+            FRONT,
+            pad,
+            (pad.x, lane_y + 0.60),
+            (pad.x - 0.60, lane_y),
+            (lane_x + clip, lane_y),
+            (lane_x, lane_y - clip),
+            (lane_x, via.y + 1),
+            (lane_x + 1, via.y),
+            via,
         )
         copper.via(net, via)
 
@@ -451,9 +464,7 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
     (pad,) = terminals(mcu, "R4", "16")
     via = Vec2(15, 61.8)
     target = row_junction(targets["R4"][0])
-    copper.trace(
-        "R4", FRONT, pad, (pad.x, 66.2), (pad.x + 0.60, 66.8), (10, 66.8), via
-    )
+    copper.trace("R4", FRONT, pad, (pad.x, 66.2), (pad.x + 0.60, 66.8), (10, 66.8), via)
     copper.via("R4", via)
     copper.trace("R4", BACK, via, jog(via, target, axial_first=True), target)
 
