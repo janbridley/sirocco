@@ -111,7 +111,8 @@ points:
     ref_mcu.anchor: { ref: r1_q_top, shift: [usb_reach-pcb_side, -mcu_y] }
     ref_battery.anchor: { ref: ref_center, shift: [0, -24] }
     ref_battery_connector.anchor: { ref: ref_center, shift: [0, -69.2] }
-    ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-2.05] }
+    # Leave 0.55 mm of laminate between the front locating drill and the routed edge.
+    ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-2.30] }
     # Both sockets extend farther to the right, including on the mirrored half.
     screw_top_left.anchor:
       { ref: r1_q_top, shift: [-7.25, front_screw_y], resist: true }
