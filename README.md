@@ -1,4 +1,5 @@
 ![sirocco](doc/static/sirocco-logo.svg)
+<br>
 
 `sirocco` is a choc-spaced ergonomic keyboard in a pseudo-Alice style. Loosely inspired
 by the [heatwave](https://github.com/dohn-joh/heatwave) keyboard layout, we use a
