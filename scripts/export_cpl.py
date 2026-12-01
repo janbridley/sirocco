@@ -7,9 +7,6 @@ from pathlib import Path
 ROTATION_OFFSETS = {
     # The catalog actuator points right at zero degrees. Malice faces it forward.
     ("Panasonic_EVQPUC02K", "C79174"): 90,
-    # At zero degrees the catalog cathode is left in the component-side view.
-    # Malice's mirrored diode footprint puts it on the right.
-    ("D_SOD-123", "C81598"): 180,
     # Turn the catalog lead rows to match the bottom-side XIAO lands.
     ("XIAO_nRF52840_Plus_SMD", "C9900282874"): 90,
 }
