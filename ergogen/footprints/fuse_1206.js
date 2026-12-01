@@ -4,7 +4,7 @@ module.exports = {
   params: { designator: "F", input: undefined, output: undefined },
   body: p => `
     (footprint "Fuse_1206_3216Metric" (layer "B.Cu") ${p.at}
-      (fp_text reference "${p.ref}" (at -3.25 0 ${p.r - 90}) (layer "B.SilkS")
+      (fp_text reference "${p.ref}" (at 0 -2.30 ${p.r - 90}) (layer "B.SilkS")
         (effects (font (size 1 1) (thickness 0.17)) (justify mirror)))
       (fp_text value "MFU1206FF00500P500" (at 0 1.2) (layer "B.Fab") hide
         (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))

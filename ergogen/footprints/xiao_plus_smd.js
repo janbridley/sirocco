@@ -42,14 +42,25 @@ module.exports = {
     // Clear it by at least 2 mm on both layers, with extra room at the module end.
     // Chamfer the outboard corner along the front-layer thumb column fan-out.
     const antennaKeepout = [
-      [6.55, 6.525],
-      [-3.60, 6.525],
+      [6.55, 6.575],
+      [-3.60, 6.575],
       [-3.60, 15.60],
       [2.9255, 15.60],
       [6.55, 11.975],
     ];
-    // Shift the battery lands inboard, retaining their size and covering the module pads.
-    const batteryLandX = -5.217823;
+    // Cover Seeed's underside contacts and the larger JLC placement model.
+    // Keep stencil area close to the previous 2.50 × 1.10 mm aperture.
+    const batteryPad = (number, y, options = "") =>
+      pad(
+        number,
+        -5.25,
+        y,
+        90,
+        2.57,
+        1.30,
+        "roundrect",
+        `${radius} (solder_paste_margin -0.06) ${options}`.trim(),
+      );
     return `
       (footprint "XIAO_nRF52840_Plus_SMD" (layer "B.Cu") ${p.at}
         (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
@@ -95,10 +106,8 @@ module.exports = {
         pad(i + 24, x, y, 0, 1.7, 1.7, "circle", i + 24 === 27 ? solid : "")
       ).join("\n")
     }
-        ${pad(28, batteryLandX, -0.993988, 90, 2.5, 1.1, "roundrect", radius)}
-        ${
-      pad(29, batteryLandX, 1.006012, 90, 2.5, 1.1, "roundrect", `${radius} ${solid}`)
-    }
+        ${batteryPad(28, -0.993988)}
+        ${batteryPad(29, 1.006012, solid)}
         (zone (net 0) (net_name "") (layers "F.Cu" "B.Cu")
           (name "XIAO antenna")
           (hatch edge 0.5)
