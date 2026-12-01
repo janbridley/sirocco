@@ -90,13 +90,15 @@ module.exports = {
         // Pads 11–14 need more lead coverage at the inner edge. Keep the
         // outer edge fixed by moving the center half the added length.
         const innerExtension = number >= 11 ? 0.15 : 0;
+        // Add 0.02 mm per side for the catalog lead overhang on these pads.
+        const width = number >= 11 ? 0.99 : edgePadWidth;
         return pad(
           number,
           x,
           y - innerExtension / 2,
           0,
           2.032 + innerExtension,
-          edgePadWidth,
+          width,
           "roundrect",
           `${radius} ${number === 13 ? solid : ""}`.trim(),
         );
