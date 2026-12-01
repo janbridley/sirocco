@@ -11,6 +11,8 @@ module.exports = {
       (property "LCSC" "C81598" (at 0 0) (layer "B.Fab")
         (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
       (attr smd)
+      (fp_rect (start -2.35 -1.25) (end 2.35 1.25)
+        (stroke (width 0.05) (type solid)) (fill none) (layer "B.CrtYd"))
       (fp_line (start -2.47 -0.8) (end -2.47 0.8)
         (stroke (width 0.20) (type solid)) (layer "B.SilkS"))
       (pad "1" smd roundrect (at -1.65 0 ${p.r}) (size 0.9 1.2)

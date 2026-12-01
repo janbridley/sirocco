@@ -20,6 +20,8 @@ module.exports = {
         (property "LCSC" "C79174" (at 0 0) (layer "B.Fab")
           (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1))))
         (attr smd)
+        (fp_rect (start -3.65 -3) (end 3.65 2)
+          (stroke (width 0.05) (type solid)) (fill none) (layer "B.CrtYd"))
         (fp_rect (start -2.35 -1.75) (end 2.35 1.75)
           (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
         (fp_rect (start -1.3 -2.75) (end 1.3 -1.75)

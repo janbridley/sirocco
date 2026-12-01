@@ -20,11 +20,12 @@ const board = fs.readFileSync(boardPath, "utf8");
 const footprints = board.split("(footprint \"").slice(1).map(block => {
   const type = block.split("\"")[0];
   const reference = block.match(/\(fp_text reference "([^"]+)"/)?.[1];
-  if (/\(attr smd\)/.test(block)) {
+  if (/\(attr [^)]*\bsmd\b/.test(block)) {
     check(
       /^[^"]+" \(layer "B\.Cu"\)/.test(block),
       `${reference} must be assembled on the bottom`,
     );
+    check(block.includes('(layer "B.CrtYd")'), `${reference} must have a back courtyard`);
   }
   const pads = {};
   const padNets = [];
