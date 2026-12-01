@@ -21,9 +21,7 @@ make gerber # Export for fab
 
 See `ergogen/sirocco.kicad_dru` for our fabrication tolerances. These are intentionally
 *looser* than required by most fabs, which is helpful in ensuring we have sufficient
-tolerance for modifications down the line. For a full scan before fabrication, upload
-the Gerber ZIP to [JLCDFM](https://jlcdfm.com/) and run **DFM Check**. You will need to
-upload `build/sirocco-bom.csv` and `build/sirocco-cpl.csv` to run the SMT DFM.
+tolerance for modifications down the line.
 
 ## BOM
 
@@ -31,7 +29,7 @@ upload `build/sirocco-bom.csv` and `build/sirocco-cpl.csv` to run the SMT DFM.
 | ---------------------- | ---------------------------------------- | -------: | ---------------------------------------------------- |
 | 1N4148W                | Switching Diode                          |       36 | [C81598](https://www.lcsc.com/search?q=C81598)       |
 | CPG135001S30           | Choc V1 Hot-Swap Socket                  |       36 | [C5333465](https://www.lcsc.com/search?q=C5333465)   |
+| JFC1206-0500FS         | 0.5A Fast-Acting Fuse                    |        1 | [C136341](https://www.lcsc.com/search?q=C136341)     |
 | JST_S2B-PH-SM4-TB      | JST PH 2-pin Battery Connector           |        1 | [C295747](https://www.lcsc.com/search?q=C295747)     |
-| MFU1206FF00500P500     | 0.5A Fast-Acting Fuse                    |        1 | [C3160019](https://www.lcsc.com/search?q=C3160019)   |
 | Panasonic_EVQPUC02K    | Reset Tactile Switch                     |        1 | [C79174](https://www.lcsc.com/search?q=C79174)       |
 | XIAO_nRF52840_Plus_SMD | XIAO nRF52840 Plus Microcontroller Board |        1 | [C48405120](https://www.lcsc.com/search?q=C48405120) |
