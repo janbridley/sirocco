@@ -17,9 +17,10 @@ units:
   wide_wall: wide_key+1.4
   case_clearance: 0.5
   mounting_diameter: 2.2 # PCB screw clearance
-  # Adafruit 3898 (LP801735), datasheet maxima plus 0.8 mm total fit clearance
-  battery_x: 17.5+0.8
-  battery_y: 37+0.8
+  # Adafruit 3898 (LP801735), datasheet maxima plus clearance on each side
+  battery_clearance: 1
+  battery_x: 17.5+2*battery_clearance
+  battery_y: 37+2*battery_clearance
 
   # PCB data from the outer key walls, MCU, reset switch, and rear center screw.
   pcb_side: wide_wall/2+2.1 # side setback for the staggered bottom-row socket

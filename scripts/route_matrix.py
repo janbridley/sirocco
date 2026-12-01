@@ -320,11 +320,15 @@ def route_rows(board: list, keys: list[Key], copper: Copper) -> None:
         copper, "R2", left, (left + (5.6, 1.5), right), bottom + 1.2, right.x
     )
 
-    # R3 clears the opening on back copper. R4 runs ahead of the battery
-    # connector and fuse, in the space between the bottom and thumb rows.
+    # R4 stays ahead of the connector and fuse. Place R3 opposite R4
+    # across the center of the back-copper column bundle.
+    r4_crossing = inner_ports["R4"][0].y - 8.6
+    bundle_center = (
+        BACK_COLUMN_CROSSING.y + (len(BACK_COLUMN_ORDER) - 1) * BACK_COLUMN_PITCH / 2
+    )
     for net, crossing in (
-        ("R3", bottom + 3.5),
-        ("R4", inner_ports["R4"][0].y - 8.6),
+        ("R3", 2 * bundle_center - r4_crossing),
+        ("R4", r4_crossing),
     ):
         left, right = inner_ports[net]
         copper.trace(
