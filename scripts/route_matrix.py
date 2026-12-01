@@ -1,4 +1,4 @@
-"""Route Malice's switch matrix, seven MCU columns, battery, ground, and reset."""
+"""Route Malice's switch matrix, MCU columns, battery, ground, and reset."""
 
 import argparse
 import math
@@ -15,8 +15,16 @@ MCU = "XIAO_nRF52840_Plus_SMD"
 ROWS = ("R1", "R2", "R3", "R4")
 COLUMNS = tuple(f"C{i}" for i in range(1, 11))
 THUMB_COLUMNS = {"C3", "C4", "C5", "C6", "C7", "C8"}
-MCU_COLUMN_PADS = ("11", "23", "10", "22", "9", "21", "8")
-RIGHT_COLUMN_TAP_Y = {"C6": 53.6, "C7": 54.45}
+MCU_COLUMN_PADS = ("11", "23", "10", "22", "9", "21", "8", "3", "4", "5")
+BACK_COLUMN_ORDER = ("C8", "C9", "C10", "C6", "C7")
+BACK_COLUMN_PITCH = 0.70
+BACK_COLUMN_CROSSING = Vec2(79, 51.75)
+OUTER_COLUMN_TAP_Y = 47.35
+RIGHT_COLUMN_TAP_Y = {
+    "C6": BACK_COLUMN_CROSSING.y + 3 * BACK_COLUMN_PITCH,
+    "C7": BACK_COLUMN_CROSSING.y + 4 * BACK_COLUMN_PITCH,
+    "C8": OUTER_COLUMN_TAP_Y,
+}
 
 
 @dataclass(frozen=True)
@@ -108,7 +116,11 @@ class Copper:
         self.entries: list[str] = []
 
     def trace(
-        self, net: str, layer: str, *points: Vec2 | tuple[float, float], width: float = 0.20
+        self,
+        net: str,
+        layer: str,
+        *points: Vec2 | tuple[float, float],
+        width: float = 0.20,
     ) -> None:
         coordinates = (f"{x:.6f} {y:.6f}" for x, y in points)
         for start, end in pairwise(coordinates):
@@ -307,7 +319,7 @@ def terminals(footprint: list, net: str, *numbers: str) -> list[Vec2]:
 
 
 def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
-    """Connect the seven column pads along the upper edge of the XIAO."""
+    """Connect both banks of XIAO column pads in pin order."""
     column_vias = {(key.column.net, key.cathode.net): key.column_via for key in keys}
     # Follow the stagger below the left thumb switches in their local frame.
     thumb_origin = column_vias["C3", "R4"]
@@ -340,23 +352,46 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
             x = (peel.y - slope * peel.x - shoulder.y + shoulder.x) / (1 - slope)
             bend = Vec2(x, shoulder.y + x - shoulder.x)
             copper.trace(
-                net, FRONT, pad, departure, escape, shoulder, bend, peel, approach, target
+                net,
+                FRONT,
+                pad,
+                departure,
+                escape,
+                shoulder,
+                bend,
+                peel,
+                approach,
+                target,
             )
 
-    # Cross the board as a pair between the back-copper R3 and R4 runs.
-    # Via placement leaves the front-copper approach at the XIAO in pin order.
-    for index, (net, number) in enumerate(zip(COLUMNS[5:7], MCU_COLUMN_PADS[5:], strict=True)):
-        (pad,) = terminals(mcu, net, number)
-        escape = Vec2(pad.x, 46.4)
-        lane_y = 43.8 + lane_spacing * index
-        lead = Vec2(escape.x + escape.y - lane_y, lane_y)
-        rise = Vec2(27.5, lane_y)
-        tap = Vec2(column_vias[net, "R4"].x, RIGHT_COLUMN_TAP_Y[net])
-        crossing = Vec2(rise.x + (tap.y - rise.y) / slope, tap.y)
+    # Share the bend positions and lane spacing across both pad banks.
+    pad_numbers = dict(zip(COLUMNS, MCU_COLUMN_PADS, strict=True))
+    for index, net in enumerate(BACK_COLUMN_ORDER):
+        (pad,) = terminals(mcu, net, pad_numbers[net])
+        upper_bank = net in ("C6", "C7")
+        offset = BACK_COLUMN_PITCH * index
+        escape = Vec2(pad.x, 46.4 if upper_bank else 62.9)
+        lead = Vec2(7, 42.2 + offset)
+        departure = Vec2(pad.x, lead.y + (lead.x - pad.x) / 2)
+        rise = Vec2(27.5, lead.y)
+        crossing = BACK_COLUMN_CROSSING + (0, offset)
+        path = [escape, departure, lead, rise, crossing]
+
+        thumb_link = net in RIGHT_COLUMN_TAP_Y
+        target = column_vias[net, "R4" if thumb_link else "R3"]
+        tap = Vec2(target.x, RIGHT_COLUMN_TAP_Y.get(net, OUTER_COLUMN_TAP_Y + offset))
+        if not upper_bank:
+            # Lift the three outer columns together past the C7 thumb switch.
+            turn = Vec2(151, crossing.y)
+            exit_lane = Vec2(turn.x + 2 * (turn.y - tap.y), tap.y)
+            path.extend((turn, exit_lane))
+
         copper.via(net, escape)
         copper.via(net, tap)
         copper.trace(net, FRONT, pad, escape)
-        copper.trace(net, BACK, escape, lead, rise, crossing, tap)
+        copper.trace(net, BACK, *path, tap)
+        if not thumb_link:
+            copper.trace(net, FRONT, tap, target)
 
 
 def route_power(board: list, footprints: dict[str, list], copper: Copper) -> None:
@@ -391,8 +426,16 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     connector_via = gnd_source + (0, 2.3)
     for via in (gnd_via, connector_via):
         copper.via("GND", via)
-    trace("GND", FRONT, gnd_top, (gnd_top.x, 54.4775), gnd_left,
-          (gnd_left.x, gnd_right.y), gnd_via, gnd_right)
+    trace(
+        "GND",
+        FRONT,
+        gnd_top,
+        (gnd_top.x, 54.4775),
+        gnd_left,
+        (gnd_left.x, gnd_right.y),
+        gnd_via,
+        gnd_right,
+    )
     trace("GND", BACK, connector_via, gnd_source)
 
     # Follow the lower-left Edge.Cuts arc and the straight edge into the
@@ -440,7 +483,14 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
         turn = Vec2(mcu_via.x, start.y - (start.x - mcu_via.x) / 2)
         trace(net, BACK, mcu_via, turn, start)
         copper.arc(net, FRONT, start, mid, end, width=0.50)
-        trace(net, FRONT, end, split, jog(split, destination, axial_first=False), destination)
+        trace(
+            net,
+            FRONT,
+            end,
+            split,
+            jog(split, destination, axial_first=False),
+            destination,
+        )
 
 
 def route_reset(footprints: dict[str, list], copper: Copper) -> None:
@@ -470,7 +520,10 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
 
     reset_via = reset_mcu + (0, 1.65)
     ground_via = gnd_left + (0, -1.65)
-    for net, pad, via in (("RESET", reset_mcu, reset_via), ("GND", gnd_left, ground_via)):
+    for net, pad, via in (
+        ("RESET", reset_mcu, reset_via),
+        ("GND", gnd_left, ground_via),
+    ):
         copper.via(net, via)
         copper.trace(net, FRONT, pad, via, width=width)
 
@@ -478,27 +531,51 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
     ground_exit = Vec2(ground_lane, ground_via.y - 1.2)
     reset_approach = Vec2(reset_left.x - 4, reset_crossing)
     copper.trace(
-        "RESET", BACK, reset_via, jog(reset_via, reset_exit, axial_first=True),
-        reset_exit, reset_corner, reset_turn, reset_approach, width=width,
+        "RESET",
+        BACK,
+        reset_via,
+        jog(reset_via, reset_exit, axial_first=True),
+        reset_exit,
+        reset_corner,
+        reset_turn,
+        reset_approach,
+        width=width,
     )
     ground_branch = Vec2(gnd_switch_left.x, ground_crossing)
     copper.trace(
-        "GND", BACK, ground_via, jog(ground_via, ground_exit, axial_first=True),
-        ground_exit, ground_corner, ground_turn, ground_branch, width=width,
+        "GND",
+        BACK,
+        ground_via,
+        jog(ground_via, ground_exit, axial_first=True),
+        ground_exit,
+        ground_corner,
+        ground_turn,
+        ground_branch,
+        width=width,
     )
 
     # Pass between the alignment holes to tie the two reset pads together.
     reset_switch_y = (reset_left.y + gnd_switch_left.y) / 2
     reset_entry = Vec2(reset_left.x, reset_switch_y)
     copper.trace(
-        "RESET", BACK, reset_approach,
-        jog(reset_approach, reset_entry, axial_first=False), reset_entry,
-        (reset_right.x, reset_switch_y), reset_right, width=width,
+        "RESET",
+        BACK,
+        reset_approach,
+        jog(reset_approach, reset_entry, axial_first=False),
+        reset_entry,
+        (reset_right.x, reset_switch_y),
+        reset_right,
+        width=width,
     )
     copper.trace("RESET", BACK, reset_entry, reset_left, width=width)
     copper.trace(
-        "GND", BACK, gnd_switch_left, ground_branch,
-        (gnd_switch_right.x, ground_crossing), gnd_switch_right, width=width,
+        "GND",
+        BACK,
+        gnd_switch_left,
+        ground_branch,
+        (gnd_switch_right.x, ground_crossing),
+        gnd_switch_right,
+        width=width,
     )
 
 
@@ -522,7 +599,9 @@ def main() -> None:
         route_contacts(keys, copper)
         route_columns(keys, copper)
         route_rows(board, keys, copper)
-        footprints = {footprint[1]: footprint for footprint in children(board, "footprint")}
+        footprints = {
+            footprint[1]: footprint for footprint in children(board, "footprint")
+        }
         route_mcu_columns(footprints[MCU], keys, copper)
         route_power(board, footprints, copper)
         route_reset(footprints, copper)
