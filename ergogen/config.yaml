@@ -176,6 +176,12 @@ outlines:
       where: [["meta.zone.name ~ /^r[123]$/", -wide], /r4_flex_thumb$/]
       size: wall_width
     - { what: rectangle, where: wide, size: [wide_wall, wall_width] }
+    # Support the 4.5 mm heads without moving the PCB holes or crowding the front caps.
+    - { what: circle, where: /^screw_top_(left|right)$/, radius: 2.45 }
+    - { what: circle, where: /^screw_bottom_(left|right)$/, radius: 3 }
+    # Join the outboard rear bosses to the thumb walls with 3 mm wide webs.
+    - { what: rectangle, where: screw_bottom_left, size: [4.5, 3], adjust: { shift: [2.25, 0] } }
+    - { what: rectangle, where: screw_bottom_right, size: [4.5, 3], adjust: { shift: [-2.25, 0] } }
   switch_cutouts:
     - { what: rectangle, where: *switches, size: 14 }
   choc_v1_pin_cutouts:
