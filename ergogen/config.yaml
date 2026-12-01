@@ -25,7 +25,7 @@ units:
   pcb_side: wide_wall/2+2.1 # side setback for the staggered bottom-row socket
   pcb_front: wall_width/2+3 # ledge for the reset switch
   pcb_corner: 1.25
-  front_screw_inset: 3 # hole center offset from both edges at each front corner
+  front_screw_inset: 2.55 # equal offsets from the front and side edges
   rear_extension: 2.5 # board material beyond the MCU shoulder and the rear screw head
   mcu_edge_clearance: 0.70 # copper clearance at the rear shoulder
   mcu_y: 56.7
