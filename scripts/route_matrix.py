@@ -174,13 +174,12 @@ def jog(start: Vec2, end: Vec2, *, first: str) -> Vec2:
 
 def route_columns(keys: list[Key], columns: dict, taps: dict, copper: Copper) -> None:
     for key in keys:
-        copper.path(key.contact.net, BACK, key.contact.center).to(key.anode.center)
+        copper.trace(key.contact.net, BACK, key.contact.center, key.anode.center)
         copper.path(key.column.net, BACK, key.column.center).to(key.column_via).via()
 
     for net, column in columns.items():
         for upper, lower in pairwise(column):
             start, end = upper.column_via, lower.column_via
-            path = copper.path(net, FRONT, start)
             # Keep the jog clear of the contact drills.
             first = "axial" if end.x < start.x else "diagonal"
             if lower.cathode.net == "R4" and net in taps:
@@ -188,12 +187,12 @@ def route_columns(keys: list[Key], columns: dict, taps: dict, copper: Copper) ->
                 tap = taps[net]
                 if not (corner.x == end.x and corner.y < tap.y < end.y):
                     raise ValueError(f"Expected a vertical thumb link at the {net} tap")
-                path.to(corner, tap, end)
+                copper.trace(net, FRONT, start, corner, tap, end)
             # Absorb the small alpha-row stagger into a straight run.
             elif abs(end.x - start.x) <= 0.55:
-                path.to(end)
+                copper.trace(net, FRONT, start, end)
             else:
-                path.jog_to(end, first=first)
+                copper.path(net, FRONT, start).jog_to(end, first=first)
 
 
 def row_port(key: Key) -> Vec2:
@@ -224,7 +223,7 @@ def route_row_halves(keys: list[Key], entry: Vec2, copper: Copper) -> tuple[Vec2
             cathode = key.cathode
             junction = entry if key is keys[0] else row_junction(key)
             corner = cathode.offset(-0.7, -0.7)
-            copper.path(net, BACK, cathode.center).to(corner, junction)
+            copper.trace(net, BACK, cathode.center, corner, junction)
             junctions.add(junction)
         # Keep the west alpha jogs clear of the column bundle. Elsewhere
         # take the step on the south side of the switch drills.
@@ -289,7 +288,7 @@ def route_rows(edges, rows, entries, copper: Copper) -> None:
         left, right = ports[net]
         entry = (left.x + abs(crossing - left.y), crossing)
         exit_point = (right.x - abs(crossing - right.y), crossing)
-        copper.path(net, BACK, left).to(entry, exit_point, right)
+        copper.trace(net, BACK, left, entry, exit_point, right)
 
 
 @dataclass(frozen=True)
@@ -405,7 +404,7 @@ def route_mcu_rows(mcu: Part, entries: dict[str, Vec2], copper: Copper) -> None:
         target = entries[net]
         corners = (Vec2(pad.x, lane_y), Vec2(lane_x, lane_y), Vec2(lane_x, target.y))
         bends = clipped_bends((pad, *corners, target), (0.60, clip, clip))
-        copper.path(net, BACK, pad).to(*bends, target)
+        copper.trace(net, BACK, pad, *bends, target)
 
     # Follow the top and outboard edges of the antenna keepout on back copper.
     # Switch layers below the keepout to cross the rising column pair.
@@ -439,7 +438,7 @@ def route_power(mcu: Part, fuse: Part, connector: Part, copper: Copper) -> Vec2:
     gnd_via = Vec2(via_x, 61.95)
     fuse_via = bat_source + (0, 2)
     connector_via = gnd_source + (0, 2.3)
-    copper.path("GND", BACK, gnd_edge, 0.50).to(junction, gnd_left)
+    copper.trace("GND", BACK, gnd_edge, junction, gnd_left, width=0.50)
     copper.path("GND", BACK, junction, 0.50).jog_to(gnd_right, first="axial")
 
     # Two shallow, parallel runs follow the shoulder and clear the thumb sockets.
@@ -511,13 +510,20 @@ def route_reset(mcu: Part, switch: Part, junction: Vec2, copper: Copper) -> None
     ground_branch = gnd_switch_left + (0, 1.50)
     ground.jog_to(ground_branch, first="diagonal")
     ground_right = (gnd_switch_right.x, ground_branch.y)
-    path = copper.path("GND", BACK, gnd_switch_left, width)
-    path.to(ground_branch, ground_right, gnd_switch_right)
+    copper.trace(
+        "GND",
+        BACK,
+        gnd_switch_left,
+        ground_branch,
+        ground_right,
+        gnd_switch_right,
+        width=width,
+    )
     # Pass between the alignment holes, outside the ground pads' 0.50 mm clearance.
     reset_entry = Vec2(reset_left.x, gnd_switch_left.y - 1.16)
     reset.jog_to(reset_entry, first="diagonal")
     reset.to((reset_right.x, reset_entry.y), reset_right)
-    copper.path("RESET", BACK, reset_entry, width).to(reset_left)
+    copper.trace("RESET", BACK, reset_entry, reset_left, width=width)
 
 
 def edge_cuts(board: list) -> Iterator[OutlineEdge]:
