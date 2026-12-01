@@ -599,12 +599,14 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
 def route_swd(footprints: dict[str, list], copper: Copper) -> None:
     mcu = footprints[MCU]
     probe = footprints["SWD_Probe"]
+    (swdio,) = terminals(mcu, "SWDIO", "24")
+    via_x = swdio.x - 1.6
     for net, source_number, probe_number in (
         ("SWDIO", "24", "1"), ("SWDCLK", "25", "2"), ("GND", "27", "3"),
     ):
         (source,) = terminals(mcu, net, source_number)
         (pad,) = terminals(probe, net, probe_number)
-        via = pad + (-1.6, 0)
+        via = Vec2(via_x, pad.y)
         copper.trace(net, BACK, source, jog(source, via, axial_first=False), via)
         copper.via(net, via)
         copper.trace(net, FRONT, via, pad)

@@ -302,7 +302,8 @@ pcbs:
       swd_probe:
         what: swd_probe
         where: ref_mcu
-        adjust.shift: [-8.5725, 1.27]
+        # Keep the front probe pads clear of the rear module lands in plan view.
+        adjust.shift: [-4.125, 1.27]
         params: { io: SWDIO, clock: SWDCLK, ground: GND, reference_voltage: 3V3 }
       switches:
         what: choc_v1_hotswap
