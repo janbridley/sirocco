@@ -169,7 +169,7 @@ const sockets = keys.map(([name, p]) =>
   rectangle(name + " socket pocket", p, 14.9, 8.6, 2.5, 4.695)
 );
 const diodePockets = keys.map(([name, p]) =>
-  rectangle(name + " diode pocket", p, 2.4, 5.2, 7, -3)
+  rectangle(name + " diode pocket", p, 2.4, 5.2, -6.48, 4.3)
 );
 noOverlap(caps, caps, true);
 noOverlap(sockets, sockets, true);

@@ -158,16 +158,7 @@ def jog(start: Vec2, end: Vec2, *, axial_first: bool) -> Vec2:
 
 def route_contacts(keys: list[Key], copper: Copper) -> None:
     for key in keys:
-        # The first bend clears the contact drill. The last segment
-        # approaches the anode along the diode's long axis.
-        copper.trace(
-            key.contact.net,
-            BACK,
-            key.contact.center,
-            key.contact.offset(1.5, 1.5),
-            key.anode.offset(2.3, 0),
-            key.anode.center,
-        )
+        copper.trace(key.contact.net, BACK, key.contact.center, key.anode.center)
         copper.trace(key.column.net, BACK, key.column.center, key.column_via)
         copper.via(key.column.net, key.column_via)
 
@@ -197,35 +188,60 @@ def route_columns(keys: list[Key], copper: Copper) -> None:
                 copper.trace(net, FRONT, start, corner, end)
 
 
-def route_row_halves(cathodes: list[Pad], copper: Copper) -> tuple[Pad, Pad]:
-    """Route both halves and return their inner pads for the center bridge."""
-    middle = len(cathodes) // 2
-    net = cathodes[0].net
-    for half in (cathodes[:middle], cathodes[middle:]):
-        for left, right in pairwise(half):
-            start, end = left.center, right.center
-            # Run the thumb steps on the far side of the switch drills.
-            axial_first = start.y > end.y if net == "R4" else start.y < end.y
+def row_port(key: Key) -> Vec2:
+    """Locate a row feed or bridge on the far side of a switch."""
+    return key.contact.offset(10.275, 10.6)
+
+
+def row_junction(key: Key) -> Vec2:
+    """Put the row tap below the switch and outboard of its alignment drill."""
+    return key.cathode.offset(-7.3, -0.7)
+
+
+def route_row_halves(keys: list[Key], copper: Copper) -> tuple[Vec2, Vec2]:
+    """Run stairstep trunks below the switch drills and tap the cathodes."""
+    middle = len(keys) // 2
+    net = keys[0].cathode.net
+    left_port = row_port(keys[middle - 1])
+    # Put the east bridge vias on the first horizontal run of each row.
+    first_east = keys[middle]
+    right_port = row_junction(first_east)
+    if net in ("R1", "R2"):
+        via_offset = 3.5 if net == "R1" else 5.15
+        right_port = Vec2(row_port(first_east).x - via_offset, right_port.y)
+    for index, (half, port) in enumerate(
+        ((keys[:middle], left_port), (keys[middle:], right_port))
+    ):
+        junctions = {port}
+        if index == 0 and net != "R4":
+            junctions.add(row_port(half[0]))
+        for key in half:
+            cathode = key.cathode
+            junction = row_junction(key)
+            copper.trace(net, BACK, cathode.center, cathode.offset(-0.7, -0.7), junction)
+            junctions.add(junction)
+        # Keep the west alpha jogs clear of the column bundle. Elsewhere
+        # take the step on the south side of the switch drills.
+        north_step = index == 0 and net != "R4"
+        for start, end in pairwise(sorted(junctions, key=lambda point: (point.x, point.y))):
+            axial_first = start.y < end.y if north_step else start.y > end.y
             copper.trace(net, BACK, start, jog(start, end, axial_first=axial_first), end)
-    return cathodes[middle - 1], cathodes[middle]
+    return left_port, right_port
 
 
 def route_front_bridge(
     copper: Copper,
-    pads: tuple[Pad, Pad],
+    net: str,
+    left_port: Vec2,
     vias: tuple[Vec2, Vec2],
     crossing: float,
     right_lane: float,
 ) -> None:
     """Cross the cutout on front copper with clipped right-angle bends."""
-    net = pads[0].net
-    for pad, via in zip(pads, vias, strict=True):
-        copper.trace(
-            net, BACK, pad.center, jog(pad.center, via, axial_first=False), via
-        )
-        copper.via(net, via)
-
     left, right = vias
+    copper.trace(net, BACK, left_port, jog(left_port, left, axial_first=False), left)
+    copper.via(net, left)
+    copper.via(net, right)
     path = [
         left,
         Vec2(left.x, crossing),
@@ -247,23 +263,23 @@ def route_front_bridge(
 
 
 def route_rows(board: list, keys: list[Key], copper: Copper) -> None:
-    inner_pads = {}
+    inner_ports = {}
     for net in ROWS:
-        cathodes = sorted(
-            (key.cathode for key in keys if key.cathode.net == net),
-            key=lambda pad: pad.center.x,
+        row = sorted(
+            (key for key in keys if key.cathode.net == net),
+            key=lambda key: key.cathode.center.x,
         )
-        inner_pads[net] = route_row_halves(cathodes, copper)
+        inner_ports[net] = route_row_halves(row, copper)
 
     # The battery opening is the Edge.Cuts contour wholly between the inner
     # alpha keys. The outer outline spans past those keys.
-    left, right = inner_pads["R1"]
+    left, right = inner_ports["R1"]
     cutout = []
     for edge in children(board, "gr_line"):
         if str(next(children(edge, "layer"))[1]) != "Edge.Cuts":
             continue
         start, end = (Vec2(next(children(edge, tag))[1:]) for tag in ("start", "end"))
-        if all(left.center.x < p.x < right.center.x for p in (start, end)):
+        if all(left.x < p.x < right.x for p in (start, end)):
             cutout.extend((start, end))
     if not cutout:
         raise ValueError("Expected a battery cutout between the inner columns")
@@ -275,24 +291,24 @@ def route_rows(board: list, keys: list[Key], copper: Copper) -> None:
     # over R3 on the other copper layer.
     route_front_bridge(
         copper,
-        (left, right),
-        (left.center + (4.5, 1.5), right.center + (-3.5, 1.5)),
+        "R1",
+        left,
+        (left + (4.5, 1.5), right),
         crossing=top - 2.0,
-        right_lane=right.center.x - 16,
+        right_lane=right.x - 12.5,
     )
-    left, right = inner_pads["R2"]
-    left_via, right_via = left.center + (5.6, 1.5), right.center + (-5.15, 1.5)
+    left, right = inner_ports["R2"]
     route_front_bridge(
-        copper, (left, right), (left_via, right_via), bottom + 1.2, right_via.x
+        copper, "R2", left, (left + (5.6, 1.5), right), bottom + 1.2, right.x
     )
 
     # R3 clears the opening on back copper. R4 runs ahead of the battery
     # connector and fuse, in the space between the bottom and thumb rows.
     for net, crossing in (
         ("R3", bottom + 3.5),
-        ("R4", inner_pads["R4"][0].center.y - 8.6),
+        ("R4", inner_ports["R4"][0].y - 8.6),
     ):
-        left, right = (pad.center for pad in inner_pads[net])
+        left, right = inner_ports[net]
         copper.trace(
             net,
             BACK,
@@ -395,8 +411,8 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
     # can turn off in order without crossing the rest of the bundle.
     targets = {
         net: min(
-            (key.cathode.center for key in keys if key.cathode.net == net),
-            key=lambda center: center.x,
+            (key for key in keys if key.cathode.net == net),
+            key=lambda key: key.cathode.center.x,
         )
         for net in ROWS
     }
@@ -407,7 +423,7 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
         lane_y = 62.1 - index * pitch
         # Nest the 45° corners with the same perpendicular clearance as the straights.
         clip = 0.70 + (2 - index) * pitch * (2 - math.sqrt(2))
-        target = targets[net]
+        target = row_port(targets[net])
         via = target + (-3.75, -1.85)
         copper.trace(
             net, FRONT, pad, (pad.x, lane_y + 0.60), (pad.x - 0.60, lane_y),
@@ -421,7 +437,7 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
     # Change layers beyond the power escape, north of the mounting screw.
     (pad,) = terminals(mcu, "R4", "16")
     via = Vec2(15, 61.8)
-    target = targets["R4"]
+    target = row_junction(targets["R4"])
     copper.trace(
         "R4", FRONT, pad, (pad.x, 66.2), (pad.x + 0.60, 66.8), (10, 66.8), via
     )
@@ -547,7 +563,7 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
     ground_lane = reset_lane + spacing
     reset_crossing = -8.8
     ground_crossing = reset_crossing + spacing
-    reset_bend = -1.8
+    reset_bend = -3.15  # Clear the anode on the outermost alpha switch.
     reset_corner = Vec2(reset_lane, reset_bend)
     ground_corner = Vec2(ground_lane, reset_bend + bend_offset)
     reset_turn = Vec2(reset_lane + reset_bend - reset_crossing, reset_crossing)
