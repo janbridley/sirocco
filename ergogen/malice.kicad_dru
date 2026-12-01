@@ -2,6 +2,7 @@
 
 (rule "Fabrication clearances"
   (constraint clearance (min 0.40mm))
+  (constraint track_width (min 0.20mm))
   (constraint hole_clearance (min 0.40mm))
   (constraint hole_to_hole (min 0.40mm))
   (constraint edge_clearance (min 0.50mm)))
@@ -22,8 +23,12 @@
   (condition "(A.NetName == 'BAT+' && B.NetName == 'GND') || (A.NetName == 'GND' && B.NetName == 'BAT+')")
   (constraint clearance (min 0.50mm)))
 
-(rule "Fabrication silkscreen"
-  (layer silk)
-  (constraint silk_clearance (min 0.15mm))
+(rule "Fabrication silkscreen text"
+  (condition "A.existsOnLayer('F.Silkscreen') || A.existsOnLayer('B.Silkscreen')")
   (constraint text_height (min 1.00mm))
   (constraint text_thickness (min 0.15mm)))
+
+# KiCad pairs a silkscreen item with its neighbor. Check pads, edges, and same-side ink.
+(rule "Fabrication silkscreen clearance"
+  (condition "B.Type == 'Pad' || B.Layer == 'Edge.Cuts' || A.Layer == B.Layer")
+  (constraint silk_clearance (min 0.15mm)))
