@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
-from ezdxf.math import Vec2
+from ezdxf.math import ConstructionArc, Vec2
 from sexpdata import Symbol, loads
 
 FRONT = "F.Cu"
@@ -115,6 +115,17 @@ class Copper:
                     f"(segment (start {start}) (end {end}) "
                     f'(width {width:.2f}) (layer "{layer}") (net {self.net_ids[net]}))'
                 )
+
+    def arc(
+        self, net: str, layer: str, start: Vec2, mid: Vec2, end: Vec2, *, width: float
+    ) -> None:
+        geometry = " ".join(
+            f"({tag} {point.x:.6f} {point.y:.6f})"
+            for tag, point in (("start", start), ("mid", mid), ("end", end))
+        )
+        self.entries.append(
+            f'(arc {geometry} (width {width:.2f}) (layer "{layer}") (net {self.net_ids[net]}))'
+        )
 
     def via(self, net: str, at: Vec2) -> None:
         self.entries.append(
@@ -286,7 +297,7 @@ def terminals(footprint: list, net: str, *numbers: str) -> list[Vec2]:
     return sorted((center for _, center in pads), key=lambda center: center.x)
 
 
-def route_power(footprints: dict[str, list], copper: Copper) -> None:
+def route_power(board: list, footprints: dict[str, list], copper: Copper) -> None:
     mcu = footprints[MCU]
     fuse = footprints["Fuse_1206_3216Metric"]
     connector = footprints["JST_S2B-PH-SM4-TB"]
@@ -308,27 +319,66 @@ def route_power(footprints: dict[str, list], copper: Copper) -> None:
     # Escape the XIAO on back copper below the antenna keepout, then
     # follow the front copper corridor below the thumb keys to the fuse.
     bat_via = Vec2(bat_mcu.x, 59.7)
-    bat_escape = Vec2(13, 67.3)
     fuse_via = bat_source + (0, 2)
-    for via in (bat_via, bat_escape, fuse_via):
+    for via in (bat_via, fuse_via):
         copper.via("BAT+", via)
     trace("BAT+", FRONT, bat_mcu, bat_via)
-    trace("BAT+", BACK, bat_via, (bat_via.x, 63), (bat_via.x + 4.3, bat_escape.y), bat_escape)
-    trace("BAT+", FRONT, bat_escape, (18, 67.3), (24, 68.5), (45, 72.1),
-          (53, 72.6), fuse_via)
     trace("BAT+", BACK, fuse_via, bat_source)
 
     gnd_via = Vec2(1.5, gnd_right.y)
-    gnd_escape = Vec2(12, 68.05)
     connector_via = gnd_source + (0, 2.3)
-    for via in (gnd_via, gnd_escape, connector_via):
+    for via in (gnd_via, connector_via):
         copper.via("GND", via)
     trace("GND", FRONT, gnd_top, (gnd_top.x, 54.4775), gnd_left,
           (gnd_left.x, gnd_right.y), gnd_via, gnd_right)
-    trace("GND", BACK, gnd_via, (1.5, 63), (6.55, 68.05), gnd_escape)
-    trace("GND", FRONT, gnd_escape, (17.9, 68.05), (24, 69.35), (45, 72.95),
-          (54, 74.35), connector_via)
     trace("GND", BACK, connector_via, gnd_source)
+
+    # Follow the lower-left Edge.Cuts arc and the straight edge into the
+    # battery area. The concentric arcs keep the pair evenly spaced.
+    for edge in children(board, "gr_arc"):
+        if str(next(children(edge, "layer"))[1]) != "Edge.Cuts":
+            continue
+        ends = [Vec2(next(children(edge, tag))[1:]) for tag in ("start", "end")]
+        left, right = sorted(ends, key=lambda point: point.x)
+        if left.x < 0 < right.x < fuse_via.x and left.y > 60:
+            mid = Vec2(next(children(edge, "mid"))[1:])
+            shoulder = ConstructionArc.from_3p(left, right, mid)
+            break
+    else:
+        raise ValueError("Expected the lower-left board shoulder arc")
+
+    for edge in children(board, "gr_line"):
+        if str(next(children(edge, "layer"))[1]) != "Edge.Cuts":
+            continue
+        ends = [Vec2(next(children(edge, tag))[1:]) for tag in ("start", "end")]
+        start, end = sorted(ends, key=lambda point: point.x)
+        if start.isclose(right, abs_tol=0.001) and end.x > start.x:
+            slope = (end.y - start.y) / (end.x - start.x)
+            break
+    else:
+        raise ValueError("Expected the straight edge below the thumb keys")
+
+    # Put both transition vias on the same radius line so the arcs start
+    # together at full spacing, directly off the vias.
+    center = shoulder.center
+    start_dx = 13 - center.x
+    start_radius = Vec2(start_dx, -math.sqrt(shoulder.radius**2 - start_dx**2))
+    for net, mcu_via, destination, inset, split_x in (
+        ("BAT+", bat_via, fuse_via, 1.85, 84.5),
+        ("GND", gnd_via, connector_via, 1.00, 87.5),
+    ):
+        radius = shoulder.radius + inset
+        start = center + start_radius.normalize(radius)
+        end = center + (right - center).normalize(radius)
+        mid = center + (start.lerp(end) - center).normalize(radius)
+        split = Vec2(split_x, end.y + (split_x - end.x) * slope)
+
+        copper.via(net, start)
+        # Use matching 1:2 diagonals below the antenna keepout.
+        turn = Vec2(mcu_via.x, start.y - (start.x - mcu_via.x) / 2)
+        trace(net, BACK, mcu_via, turn, start)
+        copper.arc(net, FRONT, start, mid, end, width=0.50)
+        trace(net, FRONT, end, split, jog(split, destination, axial_first=False), destination)
 
 
 def route_reset(footprints: dict[str, list], copper: Copper) -> None:
@@ -341,53 +391,53 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
     reset_left, reset_right = terminals(switch, "RESET", "1", "1")
     gnd_switch_left, gnd_switch_right = terminals(switch, "GND", "2", "2")
 
-    # Run both nets on front copper with 0.8 mm centerline spacing.
-    # Offset the 45° corners by the same perpendicular distance.
+    # Route the pair on back copper, offsetting the 45° bend to maintain
+    # the same centerline spacing as on the straight runs.
+    width = 0.25
     spacing = 0.8
     bend_offset = spacing * (math.sqrt(2) - 1)
     reset_lane = -12.3
     ground_lane = reset_lane + spacing
     reset_crossing = -8.8
     ground_crossing = reset_crossing + spacing
-    reset_bend = -1.0
+    reset_bend = -1.8
     reset_corner = Vec2(reset_lane, reset_bend)
     ground_corner = Vec2(ground_lane, reset_bend + bend_offset)
     reset_turn = Vec2(reset_lane + reset_bend - reset_crossing, reset_crossing)
     ground_turn = reset_turn + (bend_offset, spacing)
 
-    # Escape around the XIAO's unused SWD pads before joining the pair.
-    reset_exit = Vec2(reset_lane, 59.7)
-    ground_exit = Vec2(ground_lane, 52)
-    reset_approach = Vec2(reset_left.x - 4, reset_crossing)
-    copper.trace("RESET", FRONT, reset_mcu, (reset_mcu.x, reset_exit.y),
-          reset_exit, reset_corner, reset_turn, reset_approach)
-    ground_branch = Vec2(gnd_switch_left.x - 1.4, ground_crossing)
-    copper.trace("GND", FRONT, gnd_left, jog(gnd_left, ground_exit, axial_first=False),
-          ground_exit, ground_corner, ground_turn, ground_branch, width=0.50)
-
-    # Only the short fanout stubs to the switch's back-side pads use B.Cu.
-    reset_via_left = reset_left + (1.4, 0)
-    reset_via_right = reset_right + (-1.4, 0)
-    ground_via_left = gnd_switch_left + (-1.4, 0)
-    ground_via_right = gnd_switch_right + (1.4, 0)
-    for net, pad, via in (
-        ("RESET", reset_left, reset_via_left),
-        ("RESET", reset_right, reset_via_right),
-        ("GND", gnd_switch_left, ground_via_left),
-        ("GND", gnd_switch_right, ground_via_right),
-    ):
+    reset_via = reset_mcu + (0, 1.65)
+    ground_via = gnd_left + (0, -1.65)
+    for net, pad, via in (("RESET", reset_mcu, reset_via), ("GND", gnd_left, ground_via)):
         copper.via(net, via)
-        copper.trace(net, BACK, via, pad, width=0.20 if net == "RESET" else 0.50)
+        copper.trace(net, FRONT, pad, via, width=width)
 
+    reset_exit = Vec2(reset_lane, reset_via.y - 1.2)
+    ground_exit = Vec2(ground_lane, ground_via.y - 1.2)
+    reset_approach = Vec2(reset_left.x - 4, reset_crossing)
+    copper.trace(
+        "RESET", BACK, reset_via, jog(reset_via, reset_exit, axial_first=True),
+        reset_exit, reset_corner, reset_turn, reset_approach, width=width,
+    )
+    ground_branch = Vec2(gnd_switch_left.x, ground_crossing)
+    copper.trace(
+        "GND", BACK, ground_via, jog(ground_via, ground_exit, axial_first=True),
+        ground_exit, ground_corner, ground_turn, ground_branch, width=width,
+    )
+
+    # Pass between the alignment holes to tie the two reset pads together.
     reset_switch_y = (reset_left.y + gnd_switch_left.y) / 2
-    reset_switch_entry = Vec2(reset_via_left.x, reset_switch_y)
-    copper.trace("RESET", FRONT, reset_approach,
-          jog(reset_approach, reset_switch_entry, axial_first=False),
-          reset_switch_entry, reset_via_left)
-    copper.trace("RESET", FRONT, reset_switch_entry,
-          (reset_via_right.x, reset_switch_y), reset_via_right)
-    copper.trace("GND", FRONT, ground_via_left, ground_branch,
-          (ground_via_right.x, ground_crossing), ground_via_right, width=0.50)
+    reset_entry = Vec2(reset_left.x, reset_switch_y)
+    copper.trace(
+        "RESET", BACK, reset_approach,
+        jog(reset_approach, reset_entry, axial_first=False), reset_entry,
+        (reset_right.x, reset_switch_y), reset_right, width=width,
+    )
+    copper.trace("RESET", BACK, reset_entry, reset_left, width=width)
+    copper.trace(
+        "GND", BACK, gnd_switch_left, ground_branch,
+        (gnd_switch_right.x, ground_crossing), gnd_switch_right, width=width,
+    )
 
 
 def main() -> None:
@@ -411,7 +461,7 @@ def main() -> None:
         route_columns(keys, copper)
         route_rows(board, keys, copper)
         footprints = {footprint[1]: footprint for footprint in children(board, "footprint")}
-        route_power(footprints, copper)
+        route_power(board, footprints, copper)
         route_reset(footprints, copper)
     except (KeyError, StopIteration, ValueError) as exc:
         parser.error(str(exc) or "Incomplete footprint or outline data")
