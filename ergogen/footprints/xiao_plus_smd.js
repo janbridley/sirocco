@@ -39,28 +39,36 @@ module.exports = {
     // Turn Seeed's STEP in plane for KiCad's back-side model transform.
     const modelOffset = "-6.1114 1.7407 0.25";
     // Seeed's Plus v1.1 ANT1 body spans local x 0.20 to 3.40 and y 8.61 to 10.21.
-    // Clear it by at least 2 mm on both layers, with extra room at the module end.
     // Chamfer the outboard corner along the front-layer thumb column fan-out.
+    // Recess the inboard edge only at the two battery lands.
     const antennaKeepout = [
       [6.55, 6.575],
+      [2.025, 6.575],
+      [1.75, 6.85],
+      [-1.75, 6.85],
+      [-2.025, 6.575],
       [-3.60, 6.575],
       [-3.60, 15.60],
       [2.9255, 15.60],
       [6.55, 11.975],
     ];
-    // Cover Seeed's underside contacts and the larger JLC placement model.
-    // Keep stencil area close to the previous 2.50 × 1.10 mm aperture.
+    // Keep the land and paste geometry that passed JLC's lead overlap check.
     const batteryPad = (number, y, options = "") =>
       pad(
         number,
-        -5.25,
+        -5.517823,
         y,
         90,
-        2.57,
-        1.30,
+        2.50,
+        1.10,
         "roundrect",
-        `${radius} (solder_paste_margin -0.06) ${options}`.trim(),
+        `${radius} ${options}`.trim(),
       );
+    // Keep tracks, vias, and both pours at the original setback across the recess.
+    const batteryPadClearance = [[2.025, 6.575], [-2.025, 6.575], [-2.025, 6.95], [
+      2.025,
+      6.95,
+    ]];
     return `
       (footprint "XIAO_nRF52840_Plus_SMD" (layer "B.Cu") ${p.at}
         (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
@@ -117,6 +125,16 @@ module.exports = {
             (copperpour not_allowed) (footprints allowed))
           (polygon (pts ${
       antennaKeepout.map(([x, y]) => `(xy ${p.eaxy(x, y)})`).join(" ")
+    })))
+        (zone (net 0) (net_name "") (layers "F.Cu" "B.Cu")
+          (name "XIAO battery land recess")
+          (hatch edge 0.5)
+          (connect_pads (clearance 0))
+          (min_thickness 0.25)
+          (keepout (tracks not_allowed) (vias not_allowed) (pads allowed)
+            (copperpour not_allowed) (footprints allowed))
+          (polygon (pts ${
+      batteryPadClearance.map(([x, y]) => `(xy ${p.eaxy(x, y)})`).join(" ")
     })))
         (model "\${KIPRJMOD}/XIAO-nRF52840.step"
           (offset (xyz ${modelOffset})) (scale (xyz 1 1 1)) (rotate (xyz -90 0 90)))
