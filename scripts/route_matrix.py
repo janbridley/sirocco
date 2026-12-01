@@ -649,8 +649,8 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
         reset_approach,
         width=width,
     )
-    # Keep the bottom-side return at a fixed offset from the locating holes.
-    ground_branch = gnd_switch_left + (0, 1.95)
+    # Pass between the rear locating hole and the center mounting hole.
+    ground_branch = gnd_switch_left + (0, 1.50)
     copper.trace(
         "GND",
         FRONT,

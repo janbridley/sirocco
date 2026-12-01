@@ -112,8 +112,8 @@ points:
     ref_mcu.anchor: { ref: r1_q_top, shift: [usb_reach-pcb_side, -mcu_y] }
     ref_battery.anchor: { ref: ref_center, shift: [0, -24] }
     ref_battery_connector.anchor: { ref: ref_center, shift: [0, -69.2] }
-    # Leave 0.25 mm from the actuator tip (2.75 mm from the origin) to the PCB edge.
-    ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-3.00] }
+    # Leave 0.90 mm from the actuator tip to the PCB edge for assembly.
+    ref_switch_reset.anchor: { ref: ref_center, shift: [0, pcb_front-3.65] }
     screw_top_left.anchor:
       { ref: r1_q_top, shift: [front_screw_inset-pcb_side, pcb_front-front_screw_inset] }
     screw_top_center.anchor: { ref: ref_center, shift: [0, 5.5] }
@@ -216,7 +216,8 @@ outlines:
     - what: rectangle
       where: ref_switch_reset
       size: [8.5, 6.5]
-      adjust.shift: [0, 0.5]
+      # Preserve the relief at the front edge and its clearance to the center insert.
+      adjust.shift: [0, 1.15]
   case_cutouts_top:
     - battery_opening
     - what: rectangle
