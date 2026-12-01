@@ -5,3 +5,4 @@ __pycache__/
 ~*.lck
 .DS_Store
 *~lock~*
+ergogen/footprints/sirocco_logo.js

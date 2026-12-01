@@ -20,8 +20,9 @@ const board = fs.readFileSync(boardPath, "utf8");
 const footprints = board.split("(footprint \"").slice(1).map(block => {
   const type = block.split("\"")[0];
   const reference = block.match(/\(fp_text reference "([^"]+)"/)?.[1];
-  // Mounting holes and the bare SWD probe pads are fabricated into the board.
-  if (type !== "Mounting_Hole" && type !== "SWD_Probe") {
+  // Mounting holes, the bare SWD probe pads, and the silkscreen logo are
+  // fabricated into the board.
+  if (!["Mounting_Hole", "SWD_Probe", "Sirocco_Logo"].includes(type)) {
     const flags = block.match(/\(attr\s+([^)]*)\)/)?.[1].trim().split(/\s+/) ?? [];
     for (
       const flag of ["dnp", "exclude_from_bom", "exclude_from_pos_files", "board_only"]

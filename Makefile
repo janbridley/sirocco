@@ -1,8 +1,12 @@
 .PHONY: build route test gerber bom cpl checked-board
 PYTHON ?= .venv/bin/python
-build: node_modules/.installed
+build: node_modules/.installed ergogen/footprints/sirocco_logo.js
 	npm run build
 	cp ergogen/sirocco.kicad_dru build/ergogen/pcbs/sirocco.kicad_dru
+
+# Front silkscreen logo, generated from the SVG so it regenerates with the board.
+ergogen/footprints/sirocco_logo.js: doc/static/sirocco-logo.svg scripts/logo_footprint.py
+	$(PYTHON) scripts/logo_footprint.py $< $@
 
 route: test
 

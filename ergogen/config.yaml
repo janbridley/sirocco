@@ -35,6 +35,11 @@ units:
   pcb_shoulder: mcu_y+mcu_width/2+mcu_edge_clearance+rear_extension
   rear_outer_screw_y: 64.8
   rear_screw_y: 77
+  # Front silkscreen logo from doc/static/sirocco-logo.svg, placed in the bottom right
+  logo_height: 6
+  logo_width: 22.94
+  logo_pad_right: 6.5
+  logo_pad_bottom: 10
 
 templates:
   alpha_row:
@@ -130,6 +135,16 @@ points:
     screw_bottom_left.anchor: { ref: ref_center, shift: [-83, -rear_outer_screw_y] }
     screw_bottom_center.anchor: { ref: ref_center, shift: [0, -rear_screw_y] }
     screw_bottom_right.anchor: { ref: ref_center, shift: [83, -rear_outer_screw_y] }
+    # Bottom-right corner of the PCB front. resist so we don't mirror the image
+    ref_logo.anchor:
+      {
+        ref: mirror_r1_q_top,
+        resist: true,
+        shift: [
+          pcb_side-logo_pad_right-logo_width/2,
+          -pcb_shoulder+logo_pad_bottom+logo_height/2,
+        ],
+      }
 
 outlines:
   pcb:
@@ -335,6 +350,9 @@ pcbs:
         # Keep the front probe pads clear of the rear module lands in plan view.
         adjust.shift: [-4.125, 1.27]
         params: { io: SWDIO, clock: SWDCLK, ground: GND, reference_voltage: 3V3 }
+      logo:
+        what: sirocco_logo
+        where: ref_logo
       switches:
         what: choc_v1_hotswap
         where: *switches
