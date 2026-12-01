@@ -1,4 +1,4 @@
-"""Route Malice's switch matrix, MCU, battery, ground, and reset."""
+"""Route Sirocco's switch matrix, MCU, battery, ground, and reset."""
 
 from __future__ import annotations
 

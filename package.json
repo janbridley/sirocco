@@ -1,5 +1,5 @@
 {
-  "name": "malice",
+  "name": "sirocco",
   "private": true,
   "scripts": {
     "build": "ergogen ergogen --output build/ergogen --debug"

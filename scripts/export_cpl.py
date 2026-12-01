@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROTATION_OFFSETS = {
-    # The catalog actuator points right at zero degrees. Malice faces it forward.
+    # The catalog actuator points right at zero degrees. Sirocco faces it forward.
     ("Panasonic_EVQPUC02K", "C79174"): 90,
     # The catalog model swaps the six- and three-contact rows at KiCad's angle.
     ("XIAO_nRF52840_Plus_SMD", "C48405120"): 180,

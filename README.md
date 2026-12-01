@@ -1,7 +1,24 @@
-# malice
+# sirocco
 
 Inspired by the [Heatwave](https://github.com/dohn-joh/heatwave) keyboard layout, this
 is a from-scratch redesign for Choc V1 switches.
+
+## Build and Test
+
+Rather than directly storing PCB and routing data, this repo programatically generates
+PCBs with ergogen, routes them with a custom autorouter, and does a finishing pass with
+the kicad cli to validate and export for fabrication. Use the Makefile in the repo route
+to build, route, and export the PCB:
+
+```bash
+make test  # Generate via ergogen and do a first-pass validation with kicad
+make route # Run the autorouter
+make gerber # Export for fab
+```
+
+See `ergogen/sirocco.kicad_dru` for our fabrication tolerances. These are intentionally
+*looser* than required by most fabs, which is helpful in ensuring we have sufficient
+tolerance for modifications down the line.
 
 ## Battery
 
@@ -16,7 +33,7 @@ plus assembly clearance.
 
 ## Switch matrix routing
 
-Run `make route` from the repo root, then open `build/ergogen/pcbs/malice.kicad_pcb` in
+Run `make route` from the repo root, then open `build/ergogen/pcbs/sirocco.kicad_pcb` in
 KiCad. `make route` runs `make test`, which generates and routes the PCB, checks it with
 KiCad before installing it at that path, then checks the netlist and nominal mechanical
 fit. The DRC report is saved to `build/route-drc.json`. The board rules require 0.40 mm
@@ -29,12 +46,12 @@ BAT+ and GND.
 The router uses `sexpdata` for KiCad input, and repeats the switch-to-diode trace in
 each key's local coordinates. It links adjacent cathodes on back copper and uses front
 copper for the column chains. The row bridges follow the battery cutout. The geometry
-assumes Malice's current Choc and diode footprints, four rows, and ten columns. Run the
+assumes Sirocco's current Choc and diode footprints, four rows, and ten columns. Run the
 DRC check after changing the layout, or use `make route`.
 
 ## Fabrication prechecks
 
-Run `make gerber` to export `build/malice-gerbers.zip` from the routed board after the
+Run `make gerber` to export `build/sirocco-gerbers.zip` from the routed board after the
 local checks pass. `make test` and `make route` also run this target. The ZIP contains
 copper, paste, silkscreen, solder mask, the board profile and cutouts, and separate
 plated and unplated drill files.

@@ -297,7 +297,7 @@ outlines:
     - { what: circle, where: *screws, radius: 2.25 }
 
 pcbs:
-  malice:
+  sirocco:
     template: kicad8 # stock template; emits the 1.6 mm design target (see README)
     outlines:
       - { outline: pcb_with_battery_opening }
