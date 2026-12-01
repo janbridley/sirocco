@@ -15,8 +15,8 @@ module.exports = {
         (roundrect_rratio ${radius}) ${net})`;
     return `
       (footprint "JST_S2B-PH-SM4-TB" (layer "B.Cu") ${p.at}
-        (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
-          (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
+        (fp_text reference "${p.ref}" (at -3.45 -6.5 ${p.r - 180}) (layer "B.SilkS")
+          (effects (font (size 1 1) (thickness 0.17)) (justify mirror)))
         (property "LCSC" "C295747" (at 0 0) (layer "B.Fab")
           (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
         (attr smd)
@@ -24,6 +24,14 @@ module.exports = {
           (stroke (width 0.05) (type solid)) (fill none) (layer "B.CrtYd"))
         (fp_rect (start -3.95 -3.2) (end 3.95 4.4)
           (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
+        (fp_text user "+" (at 1 -5.45 ${p.r - 180}) (layer "B.SilkS")
+          (effects (font (size 1.1 1.1) (thickness 0.20)) (justify mirror)))
+        (fp_text user "-" (at -1 -5.45 ${p.r - 180}) (layer "B.SilkS")
+          (effects (font (size 1.1 1.1) (thickness 0.20)) (justify mirror)))
+        (fp_line (start -4.6 2.9) (end -4.6 4.5)
+          (stroke (width 0.20) (type solid)) (layer "B.SilkS"))
+        (fp_line (start 4.6 2.9) (end 4.6 4.5)
+          (stroke (width 0.20) (type solid)) (layer "B.SilkS"))
         ${pad(1, 1, -2.85, 1, 3.5, 0.25, p.positive)}
         ${pad(2, -1, -2.85, 1, 3.5, 0.25, p.negative)}
         ${pad("MP", 3.35, 2.9, 1.5, 3.4, 0.166667)}

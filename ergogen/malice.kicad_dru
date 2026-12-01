@@ -21,3 +21,9 @@
 (rule "Battery supply and ground clearance"
   (condition "(A.NetName == 'BAT+' && B.NetName == 'GND') || (A.NetName == 'GND' && B.NetName == 'BAT+')")
   (constraint clearance (min 0.50mm)))
+
+(rule "Fabrication silkscreen"
+  (layer silk)
+  (constraint silk_clearance (min 0.15mm))
+  (constraint text_height (min 1.00mm))
+  (constraint text_thickness (min 0.15mm)))

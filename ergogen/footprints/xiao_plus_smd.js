@@ -63,6 +63,10 @@ module.exports = {
           (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
         (fp_rect (start -3.81 -12.065) (end 3.81 -5.715)
           (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
+        (fp_circle (center 9.90 -7.62) (end 10.20 -7.62)
+          (stroke (width 0) (type solid)) (fill solid) (layer "B.SilkS"))
+        (fp_text user "USB" (at -6 -11.15 ${p.r}) (layer "B.SilkS")
+          (effects (font (size 1 1) (thickness 0.17)) (justify mirror)))
         ${
       castellatedPads.map(([x, y], i) => {
         const number = i + 1;
