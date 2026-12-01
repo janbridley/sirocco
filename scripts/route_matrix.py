@@ -361,16 +361,19 @@ def route_mcu_columns(mcu: Part, vias: dict, taps: dict, copper: Copper) -> None
             clip_offset = lane_offset * (2 - math.sqrt(2))
             lower_clip = 1.2 + clip_offset
             upper_clip = 1.2 - clip_offset
-            path = clipped_bends(
-                (
-                    pad,
-                    Vec2(pad.x, lower_y),
-                    Vec2(upright_x, lower_y),
-                    Vec2(upright_x, rise.y),
-                    rise,
+            # Clear the battery ground via, then jog above the screw head.
+            jog_start = Vec2(8.0 + clip_offset, lower_y)
+            jog_end = jog_start + (1.15, -1.15)
+            path = [
+                Vec2(pad.x, lower_y + 0.6),
+                Vec2(pad.x + 0.6, lower_y),
+                jog_start,
+                jog_end,
+                *clipped_bends(
+                    (jog_end, Vec2(upright_x, jog_end.y), Vec2(upright_x, rise.y), rise),
+                    (lower_clip, upper_clip),
                 ),
-                (0.6, lower_clip, upper_clip),
-            )
+            ]
         else:
             departure = Vec2(pad.x, lead.y + (lead.x - pad.x) / 2)
             path = [departure, lead]
@@ -409,13 +412,13 @@ def route_mcu_rows(mcu: Part, entries: dict[str, Vec2], copper: Copper) -> None:
     # Follow the top and outboard edges of the antenna keepout on back copper.
     # Switch layers below the keepout to cross the rising column pair.
     pad = mcu.pad("16", "R4")
-    via = Vec2(14.05, 60.7)
+    via = Vec2(14.05, 59.5)
     corners = (Vec2(pad.x, 50.0), Vec2(via.x, 50.0))
     bends = clipped_bends((pad, *corners, via), (0.6, 0.6))
     path = copper.path("R4", BACK, pad).to(*bends, via)
     path.via().jog_to(entries["R4"], first="axial").via()
     # Give the return current a nearby path between the ground pours.
-    copper.via("GND", Vec2(13.1, 61.25))
+    copper.via("GND", Vec2(16.7, 60.9))
 
 
 def route_power(mcu: Part, fuse: Part, connector: Part, copper: Copper) -> Vec2:
@@ -589,6 +592,31 @@ def main() -> None:
         junction = route_power(mcu, fuse, connector, copper)
         route_reset(mcu, footprints["Panasonic_EVQPUC02K"], junction, copper)
         route_swd(mcu, footprints["SWD_Probe"], copper)
+        # Keep copper out from beneath the rear-left screw head on both faces.
+        screw = next(
+            footprint
+            for footprint in children(board, "footprint")
+            if footprint[1] == "Mounting_Hole"
+            and any(
+                field[1:3] == [Symbol("reference"), "H4"]
+                for field in children(footprint, "fp_text")
+            )
+        )
+        _, x, y, *_ = next(children(screw, "at"))
+        # A 32-sided polygon at this radius clears the 2.25 mm head by 0.25 mm.
+        keepout_radius = 2.52
+        outline = " ".join(
+            f"(xy {x + keepout_radius * math.cos(angle):.6f} "
+            f"{y + keepout_radius * math.sin(angle):.6f})"
+            for angle in (math.tau * index / 32 for index in range(32))
+        )
+        copper.entries.append(
+            '(zone (net 0) (net_name "") (layers "F.Cu" "B.Cu") '
+            '(name "Rear-left screw head") (hatch edge 0.5) '
+            '(keepout (tracks not_allowed) (vias not_allowed) (pads allowed) '
+            '(copperpour not_allowed) (footprints allowed)) '
+            f'(polygon (pts {outline})))'
+        )
         # KiCad clips the ground pours to the outline and cutouts.
         xs, ys = zip(*(point for _, start, end in edges for point in (start, end)))
         left, right = min(xs) - 2, max(xs) + 2

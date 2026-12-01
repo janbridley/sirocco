@@ -7,12 +7,14 @@ from pathlib import Path
 ROTATION_OFFSETS = {
     # The catalog actuator points right at zero degrees. Malice faces it forward.
     ("Panasonic_EVQPUC02K", "C79174"): 90,
+    # The catalog model swaps the six- and three-contact rows at KiCad's angle.
+    ("XIAO_nRF52840_Plus_SMD", "C48405120"): 180,
 }
 
-# Use the KiCad placement for Seeed SKU 102010672 until its JLCPCB preview
-# confirms the catalog origin and rotation.
-NOMINAL_BOTTOM_PACKAGES = {
-    ("XIAO_nRF52840_Plus_SMD", "C48405120"),
+# After rotation the castellation rows are about 0.50 mm left of the carrier
+# lands. The bottom-side view mirrors CPL X.
+BOTTOM_X_OFFSETS_MM = {
+    ("XIAO_nRF52840_Plus_SMD", "C48405120"): -0.50,
 }
 
 # On the bottom, JLCDFM interprets the matrix splay in the opposite direction.
@@ -39,7 +41,7 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
     if len(exported) != len(rows):
         raise SystemExit("KiCad placement export contains duplicate designators")
 
-    bottom_packages = MATRIX_BASE_ANGLES.keys() | NOMINAL_BOTTOM_PACKAGES
+    bottom_packages = MATRIX_BASE_ANGLES.keys() | BOTTOM_X_OFFSETS_MM.keys()
     known_packages = ROTATION_OFFSETS.keys() | bottom_packages
     for row in rows:
         reference = row["Ref"]
@@ -65,6 +67,9 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
         for row in rows:
             package = packages[row["Ref"]]
             side = row["Side"].lower()
+            x = row["PosX"]
+            if x_offset := BOTTOM_X_OFFSETS_MM.get(package):
+                x = f"{float(x) + x_offset:.6f}"
             rotation = row["Rot"]
             offset = ROTATION_OFFSETS.get(package, 0)
             if side == "bottom" and package in MATRIX_BASE_ANGLES:
@@ -75,7 +80,7 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
             writer.writerow(
                 [
                     row["Ref"],
-                    row["PosX"],
+                    x,
                     row["PosY"],
                     row["Side"].capitalize(),
                     rotation,

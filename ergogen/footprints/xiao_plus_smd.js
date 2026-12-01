@@ -52,11 +52,11 @@ module.exports = {
       [2.9255, 15.60],
       [6.55, 11.975],
     ];
-    // Keep the land and paste geometry that passed JLC's lead overlap check.
+    // Align the lands to BAT0 and GND0 in Seeed's Plus v1.1 board.
     const batteryPad = (number, y, options = "") =>
       pad(
         number,
-        -5.517823,
+        -5.0362,
         y,
         90,
         2.50,
