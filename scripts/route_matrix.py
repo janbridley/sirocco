@@ -202,15 +202,11 @@ def route_row_halves(cathodes: list[Pad], copper: Copper) -> tuple[Pad, Pad]:
     middle = len(cathodes) // 2
     net = cathodes[0].net
     for half in (cathodes[:middle], cathodes[middle:]):
-        exits = []
-        for pad in half:
-            exit_point = pad.offset(-1.1, 0)
-            copper.trace(net, BACK, pad.center, exit_point)
-            exits.append(exit_point)
-        for start, end in pairwise(exits):
-            copper.trace(
-                net, BACK, start, jog(start, end, axial_first=start.y < end.y), end
-            )
+        for left, right in pairwise(half):
+            start, end = left.center, right.center
+            # Run the thumb steps on the far side of the switch drills.
+            axial_first = start.y > end.y if net == "R4" else start.y < end.y
+            copper.trace(net, BACK, start, jog(start, end, axial_first=axial_first), end)
     return cathodes[middle - 1], cathodes[middle]
 
 
