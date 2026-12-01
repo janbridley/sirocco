@@ -747,22 +747,59 @@ def main() -> None:
         route_power(board, footprints, copper)
         route_reset(footprints, copper)
         route_swd(footprints, copper)
-        # Taper the top-edge pour toward SW37's ground return and bevel its tips.
-        reset_x = next(children(footprints["Panasonic_EVQPUC02K"], "at"))[1]
-        corners = " ".join(
-            f"(xy {reset_x + x:.6f} {y})"
+        # Pour ground on both sides. KiCad clips a fill to the board outline and
+        # cutouts, so the bounding box of Edge.Cuts is enough to cover the board.
+        xs, ys = [], []
+        for tag in ("gr_line", "gr_arc"):
+            for edge in children(board, tag):
+                if str(next(children(edge, "layer"))[1]) != "Edge.Cuts":
+                    continue
+                for point in (*children(edge, "start"), *children(edge, "end")):
+                    xs.append(point[1])
+                    ys.append(point[2])
+        pour = " ".join(
+            f"(xy {x:.6f} {y:.6f})"
             for x, y in (
-                (-46, -12.0), (46, -12.0), (46, -10.8),
-                (9.5, -1.0), (-9.5, -1.0), (-46, -10.8),
+                (min(xs) - 2, min(ys) - 2), (max(xs) + 2, min(ys) - 2),
+                (max(xs) + 2, max(ys) + 2), (min(xs) - 2, max(ys) + 2),
             )
         )
-        copper.entries.append(
-            f'(zone (net {copper.net_ids["GND"]}) (net_name "GND") (layer "B.Cu") '
-            '(name "Reset ground pour") (hatch edge 0.5) '
-            '(connect_pads (clearance 0.5)) (min_thickness 0.25) '
-            '(fill yes (thermal_gap 0.5) (thermal_bridge_width 0.35) (island_removal_mode 0)) '
-            f'(polygon (pts {corners})))'
+        for layer in (FRONT, BACK):
+            copper.entries.append(
+                f'(zone (net {copper.net_ids["GND"]}) (net_name "GND") '
+                f'(layer "{layer}") (name "GND plane {layer}") (hatch edge 0.5) '
+                "(connect_pads (clearance 0.5)) (min_thickness 0.25) "
+                "(fill yes (thermal_gap 0.5) (thermal_bridge_width 0.35) "
+                f"(island_removal_mode 0)) (polygon (pts {pour})))"
+            )
+
+        # Hold the pour back from the antenna. The footprint's own rule area
+        # already keeps copper out of the antenna itself; this keeps the much
+        # larger plane a further margin away without moving any trace.
+        antenna_zone = next(children(mcu, "zone"))
+        antenna_outline = next(children(antenna_zone, "polygon"))
+        antenna_pts = list(children(next(children(antenna_outline, "pts")), "xy"))
+        ax = [point[1] for point in antenna_pts]
+        ay = [point[2] for point in antenna_pts]
+        margin = 2.5
+        setback = " ".join(
+            f"(xy {x:.6f} {y:.6f})"
+            for x, y in (
+                (min(ax) - margin, min(ay) - margin),
+                (max(ax) + margin, min(ay) - margin),
+                (max(ax) + margin, max(ay) + margin),
+                (min(ax) - margin, max(ay) + margin),
+            )
         )
+        for layer in (FRONT, BACK):
+            copper.entries.append(
+                f'(zone (net 0) (net_name "") (layer "{layer}") '
+                '(name "Antenna pour setback") (hatch edge 0.5) '
+                "(connect_pads (clearance 0)) (min_thickness 0.25) "
+                "(keepout (tracks allowed) (vias allowed) (pads allowed) "
+                f"(copperpour not_allowed) (footprints allowed)) "
+                f"(polygon (pts {setback})))"
+            )
     except (KeyError, StopIteration, ValueError) as exc:
         parser.error(str(exc) or "Incomplete footprint or outline data")
     # Append tracks and vias to leave the generated footprints and outline intact.

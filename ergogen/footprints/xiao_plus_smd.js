@@ -30,6 +30,9 @@ module.exports = {
         (size ${width} ${height}) (layers "B.Cu" "B.Paste" "B.Mask")
         ${options} ${p[`P${number}`].name ? p[`P${number}`] : ""})`;
     const radius = "(roundrect_rratio 0.1)";
+    // The GND pads sit on a 1.27 mm pitch with no room for two thermal
+    // spokes, so bond them straight to the plane.
+    const solid = "(zone_connect 2)";
     // Narrow the 0.95 mm edge lands to leave 0.41 mm between the
     // interleaved pads on a 1.27 mm pitch.
     const edgePadWidth = 0.86;
@@ -58,7 +61,8 @@ module.exports = {
         // outer edge fixed by moving the center half the added length.
         const innerExtension = number >= 11 ? 0.15 : 0;
         return pad(number, x, y - innerExtension / 2, 0,
-          2.032 + innerExtension, edgePadWidth, "roundrect", radius);
+          2.032 + innerExtension, edgePadWidth, "roundrect",
+          `${radius} ${number === 13 ? solid : ""}`.trim());
       }).join("\n")
     }
         ${
@@ -67,10 +71,12 @@ module.exports = {
       ).join("\n")
     }
         ${
-      bottomPads.map(([x, y], i) => pad(i + 24, x, y, 0, 1.7, 1.7, "circle")).join("\n")
+      bottomPads.map(([x, y], i) =>
+        pad(i + 24, x, y, 0, 1.7, 1.7, "circle", i + 24 === 27 ? solid : "")
+      ).join("\n")
     }
         ${pad(28, -5.517823, -0.993988, 90, 2.5, 1.1, "roundrect", radius)}
-        ${pad(29, -5.517823, 1.006012, 90, 2.5, 1.1, "roundrect", radius)}
+        ${pad(29, -5.517823, 1.006012, 90, 2.5, 1.1, "roundrect", `${radius} ${solid}`)}
         (zone (net 0) (net_name "") (layers "F.Cu" "B.Cu")
           (name "XIAO antenna")
           (hatch edge 0.5)
