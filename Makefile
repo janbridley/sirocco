@@ -18,9 +18,10 @@ checked-board: build
 		cp "$$pcb_dir/malice.kicad_dru" "$$tmp/"; \
 		if [ -f "$$pcb_dir/malice.kicad_pro" ]; then cp "$$pcb_dir/malice.kicad_pro" "$$tmp/"; fi; \
 		$(PYTHON) scripts/route_matrix.py "$$pcb_dir/malice.kicad_pcb" "$$tmp/malice.kicad_pcb"; \
-		kicad-cli pcb drc --exit-code-violations --format json -o build/route-drc.json "$$tmp/malice.kicad_pcb"; \
+		cp "$$tmp/malice.kicad_pcb" "$$tmp/unfilled.kicad_pcb"; \
+		kicad-cli pcb drc --refill-zones --save-board --exit-code-violations --format json -o build/route-drc.json "$$tmp/malice.kicad_pcb"; \
+		node scripts/test.js "$$tmp/unfilled.kicad_pcb"; \
 		mv "$$tmp/malice.kicad_pcb" "$$pcb_dir/malice.kicad_pcb"
-	node scripts/test.js
 	$(PYTHON) scripts/key_gaps.py
 
 bom: checked-board
