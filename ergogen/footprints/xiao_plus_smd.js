@@ -14,14 +14,13 @@ const bottomPads = [
   [6.0325, -1.27],
   [6.0325, 1.27],
 ];
-const netDefaults = { 13: "GND", 26: "RESET", 27: "GND", 28: "BAT+", 29: "GND" };
 
 module.exports = {
   params: {
     designator: { type: "string", value: "U" },
     ...Object.fromEntries(Array.from({ length: 29 }, (_, i) => {
       const number = i + 1;
-      return [`P${number}`, { type: "net", value: netDefaults[number] || "" }];
+      return [`P${number}`, { type: "net", value: "" }];
     })),
   },
   body: p => {

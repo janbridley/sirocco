@@ -285,6 +285,11 @@ pcbs:
           P3: C8
           P4: C9
           P5: C10
+          P13: GND
+          P26: RESET
+          P27: GND
+          P28: BAT+
+          P29: GND
       switches:
         what: choc_v1_hotswap
         where: *switches
