@@ -201,7 +201,9 @@ def row_junction(key: Key) -> Vec2:
 
 def row_feed_via(second_key: Key) -> Vec2:
     """Align the west row feed with the second switch's row tap."""
-    return Vec2(-0.85, row_junction(second_key).y)
+    # Give R3 more clearance from the C1 front-copper escape.
+    x = -1.0 if second_key.cathode.net == "R3" else -0.85
+    return Vec2(x, row_junction(second_key).y)
 
 
 def route_row_halves(keys: list[Key], copper: Copper) -> tuple[Vec2, Vec2]:
