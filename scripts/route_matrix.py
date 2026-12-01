@@ -1,4 +1,4 @@
-"""Route the switch matrix, battery, ground, and reset on Malice's generated KiCad board."""
+"""Route Malice's switch matrix, seven MCU columns, battery, ground, and reset."""
 
 import argparse
 import math
@@ -15,6 +15,8 @@ MCU = "XIAO_nRF52840_Plus_SMD"
 ROWS = ("R1", "R2", "R3", "R4")
 COLUMNS = tuple(f"C{i}" for i in range(1, 11))
 THUMB_COLUMNS = {"C3", "C4", "C5", "C6", "C7", "C8"}
+MCU_COLUMN_PADS = ("11", "23", "10", "22", "9", "21", "8")
+RIGHT_COLUMN_TAP_Y = {"C6": 53.6, "C7": 54.45}
 
 
 @dataclass(frozen=True)
@@ -171,9 +173,16 @@ def route_columns(keys: list[Key], copper: Copper) -> None:
                 copper.trace(net, FRONT, start, end)
                 continue
             # Put the jog where the link stays right of the contact drills.
-            copper.trace(
-                net, FRONT, start, jog(start, end, axial_first=end.x < start.x), end
-            )
+            corner = jog(start, end, axial_first=end.x < start.x)
+            tap_y = RIGHT_COLUMN_TAP_Y.get(net)
+            if lower.cathode.net == "R4" and tap_y is not None:
+                # End both pieces of the thumb link at the MCU via.
+                tap = Vec2(end.x, tap_y)
+                if not (corner.x == end.x and corner.y < tap.y < end.y):
+                    raise ValueError(f"Expected a vertical thumb link at the {net} tap")
+                copper.trace(net, FRONT, start, corner, tap, end)
+            else:
+                copper.trace(net, FRONT, start, corner, end)
 
 
 def route_row_halves(cathodes: list[Pad], copper: Copper) -> tuple[Pad, Pad]:
@@ -295,6 +304,59 @@ def terminals(footprint: list, net: str, *numbers: str) -> list[Vec2]:
     if sorted(number for number, _ in pads) != sorted(numbers):
         raise ValueError(f"Expected {len(numbers)} {net} pads on {footprint[1]}")
     return sorted((center for _, center in pads), key=lambda center: center.x)
+
+
+def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
+    """Connect the seven column pads along the upper edge of the XIAO."""
+    column_vias = {(key.column.net, key.cathode.net): key.column_via for key in keys}
+    # Follow the stagger below the left thumb switches in their local frame.
+    thumb_origin = column_vias["C3", "R4"]
+    along_thumbs = (column_vias["C5", "R4"] - thumb_origin).normalize()
+    below_thumbs = along_thumbs.orthogonal()
+    slope = along_thumbs.y / along_thumbs.x
+    lane_spacing = 0.85
+
+    for net, number, lane_y in zip(
+        COLUMNS[:5], MCU_COLUMN_PADS[:5], (39.8, 40.65, 43.0, 43.85, 44.7), strict=True
+    ):
+        (pad,) = terminals(mcu, net, number)
+        escape = Vec2(pad.x + 2, lane_y)
+        departure = escape + (-2, 2)
+        if net in ("C1", "C2"):
+            # The two outer columns end in the bottom alpha row.
+            target = column_vias[net, "R3"]
+            approach = target + (0, 2.5)
+            bend = jog(escape, approach, axial_first=True)
+            copper.trace(net, FRONT, pad, departure, escape, bend, approach, target)
+        else:
+            # Nest the three fan-out lanes so each can turn into its thumb via
+            # without crossing the next lane or the existing column links.
+            target = column_vias[net, "R4"]
+            inset = 4.4 + lane_spacing * (int(net[1:]) - 3)
+            peel = target + below_thumbs * inset - along_thumbs * 1.25
+            approach = target + below_thumbs * (inset - 1.25)
+            shoulder = Vec2(6, lane_y)
+            # Intersect the 45° shoulder with the lane parallel to the thumbs.
+            x = (peel.y - slope * peel.x - shoulder.y + shoulder.x) / (1 - slope)
+            bend = Vec2(x, shoulder.y + x - shoulder.x)
+            copper.trace(
+                net, FRONT, pad, departure, escape, shoulder, bend, peel, approach, target
+            )
+
+    # Cross the board as a pair between the back-copper R3 and R4 runs.
+    # Via placement leaves the front-copper approach at the XIAO in pin order.
+    for index, (net, number) in enumerate(zip(COLUMNS[5:7], MCU_COLUMN_PADS[5:], strict=True)):
+        (pad,) = terminals(mcu, net, number)
+        escape = Vec2(pad.x, 46.4)
+        lane_y = 43.8 + lane_spacing * index
+        lead = Vec2(escape.x + escape.y - lane_y, lane_y)
+        rise = Vec2(27.5, lane_y)
+        tap = Vec2(column_vias[net, "R4"].x, RIGHT_COLUMN_TAP_Y[net])
+        crossing = Vec2(rise.x + (tap.y - rise.y) / slope, tap.y)
+        copper.via(net, escape)
+        copper.via(net, tap)
+        copper.trace(net, FRONT, pad, escape)
+        copper.trace(net, BACK, escape, lead, rise, crossing, tap)
 
 
 def route_power(board: list, footprints: dict[str, list], copper: Copper) -> None:
@@ -461,6 +523,7 @@ def main() -> None:
         route_columns(keys, copper)
         route_rows(board, keys, copper)
         footprints = {footprint[1]: footprint for footprint in children(board, "footprint")}
+        route_mcu_columns(footprints[MCU], keys, copper)
         route_power(board, footprints, copper)
         route_reset(footprints, copper)
     except (KeyError, StopIteration, ValueError) as exc:
