@@ -31,7 +31,6 @@ module.exports = {
         (size ${width} ${height}) (layers "B.Cu" "B.Paste" "B.Mask")
         ${options} ${p[`P${number}`].name ? p[`P${number}`] : ""})`;
     const radius = "(roundrect_rratio 0.1)";
-    const chamfer = `${radius} (chamfer_ratio 0.35) (chamfer top_left bottom_left)`;
     // Keep the supplier's centers and lengths. Narrow the 0.95 mm edge lands
     // to leave 0.41 mm between the interleaved pads on a 1.27 mm pitch.
     const edgePadWidth = 0.86;
@@ -55,7 +54,7 @@ module.exports = {
     }
         ${
       plusPads.map(([x, y], i) =>
-        pad(i + 15, x, y, y < 0 ? 0 : 180, 1.232, edgePadWidth, "roundrect", chamfer)
+        pad(i + 15, x, y, 0, 1.232, edgePadWidth, "roundrect", radius)
       ).join("\n")
     }
         ${
