@@ -10,6 +10,14 @@ ROTATION_OFFSETS = {
     # At zero degrees the catalog cathode is left in the component-side view.
     # Malice's mirrored diode footprint puts it on the right.
     ("D_SOD-123", "C81598"): 180,
+    # Turn the catalog lead rows to match the bottom-side XIAO lands.
+    ("XIAO_nRF52840_Plus_SMD", "C9900282874"): 90,
+}
+
+# JLCDFM's bottom view mirrors CPL X. Move the catalog leads 0.48 mm right
+# in that view to align with the carrier lands.
+X_OFFSETS_MM = {
+    ("XIAO_nRF52840_Plus_SMD", "C9900282874", "bottom"): -0.48,
 }
 
 # On the bottom, JLCDFM interprets the matrix splay in the opposite direction.
@@ -41,9 +49,13 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
         writer.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
         for row in rows:
             package = packages[row["Ref"]]
+            side = row["Side"].lower()
+            x = row["PosX"]
+            if x_offset := X_OFFSETS_MM.get((*package, side)):
+                x = f"{float(x) + x_offset:.6f}"
             rotation = row["Rot"]
             offset = ROTATION_OFFSETS.get(package, 0)
-            if row["Side"].lower() == "bottom" and package in MATRIX_BASE_ANGLES:
+            if side == "bottom" and package in MATRIX_BASE_ANGLES:
                 angle = 2 * MATRIX_BASE_ANGLES[package] - float(rotation)
                 rotation = f"{(angle + offset) % 360:.6f}"
             elif offset:
@@ -51,7 +63,7 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
             writer.writerow(
                 [
                     row["Ref"],
-                    row["PosX"],
+                    x,
                     row["PosY"],
                     row["Side"].capitalize(),
                     rotation,
