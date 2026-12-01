@@ -33,9 +33,7 @@ module.exports = {
     // The GND pads sit on a 1.27 mm pitch with no room for two thermal
     // spokes, so bond them straight to the plane.
     const solid = "(zone_connect 2)";
-    // Narrow the 0.95 mm edge lands to leave 0.41 mm between the
-    // interleaved pads on a 1.27 mm pitch.
-    const edgePadWidth = 0.86;
+    const edgePadWidth = 0.95;
     // Turn Seeed's STEP in plane for KiCad's back-side model transform.
     const modelOffset = "-6.1114 1.7407 0.25";
     // Seeed's Plus v1.1 ANT1 body spans local x 0.20 to 3.40 and y 8.61 to 10.21.

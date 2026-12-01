@@ -15,6 +15,10 @@
   (condition "(A.Type == 'Via' && B.Type == 'Track') || (A.Type == 'Track' && B.Type == 'Via')")
   (constraint clearance (min 0.38mm)))
 
+(rule "XIAO pad-to-pad clearance"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Reference == 'U1' && B.Reference == 'U1'")
+  (constraint clearance (min 0.30mm)))
+
 (rule "RESET copper clearance"
   (condition "A.NetName == 'RESET' || B.NetName == 'RESET'")
   (constraint clearance (min 0.50mm)))
