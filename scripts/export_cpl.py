@@ -52,9 +52,7 @@ def export_cpl(positions: Path, bom: Path, output: Path) -> None:
                 f"No CPL placement rule for {reference}: {footprint} ({part})"
             )
         if package in bottom_packages and row["Side"].lower() != "bottom":
-            raise SystemExit(
-                f"CPL placement for {reference} must be on the bottom"
-            )
+            raise SystemExit(f"CPL placement for {reference} must be on the bottom")
     if missing := known_packages.difference(packages.values()):
         descriptions = ", ".join(
             f"{footprint} ({part})" for footprint, part in sorted(missing)
