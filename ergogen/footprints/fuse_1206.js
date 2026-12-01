@@ -6,9 +6,9 @@ module.exports = {
     (footprint "Fuse_1206_3216Metric" (layer "B.Cu") ${p.at}
       (fp_text reference "${p.ref}" (at 0 -2.30 ${p.r - 90}) (layer "B.SilkS")
         (effects (font (size 1 1) (thickness 0.17)) (justify mirror)))
-      (fp_text value "MFU1206FF00500P500" (at 0 1.2) (layer "B.Fab") hide
+      (fp_text value "JFC1206-0500FS" (at 0 1.2) (layer "B.Fab") hide
         (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
-      (property "LCSC" "C3160019" (at 0 0) (layer "B.Fab")
+      (property "LCSC" "C136341" (at 0 0) (layer "B.Fab")
         (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
       (attr smd)
       (fp_rect (start -1.6 -0.8) (end 1.6 0.8)
