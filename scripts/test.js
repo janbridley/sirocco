@@ -5,14 +5,14 @@ function check(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const drc = JSON.parse(fs.readFileSync("build/drc.json", "utf8"));
+const drcPath = "build/route-drc.json";
+const drc = JSON.parse(fs.readFileSync(drcPath, "utf8"));
 check(
-  drc.violations.length === 0,
-  `KiCad DRC found ${drc.violations.length} violations; see build/drc.json`,
+  drc.violations.length === 0 && drc.unconnected_items.length === 0,
+  `KiCad DRC found ${drc.violations.length} violations and ` +
+    `${drc.unconnected_items.length} unconnected items in ${drcPath}`,
 );
-console.log(
-  `KiCad DRC passed; ${drc.unconnected_items.length} unrouted connections reported`,
-);
+console.log("KiCad DRC passed with zero violations and zero unconnected items");
 
 const board = fs.readFileSync("build/ergogen/pcbs/malice.kicad_pcb", "utf8");
 const footprints = board.split("(footprint \"").slice(1).map(block => {

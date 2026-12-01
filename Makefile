@@ -1,4 +1,4 @@
-.PHONY: build route test
+.PHONY: build route test gerber checked-board
 PYTHON ?= .venv/bin/python
 build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/S2B-PH-SM4-TB.step build/models/HS_CPG135001S30_Choc.step
 	npm run build
@@ -7,7 +7,11 @@ build: node_modules/.installed build/models/XIAO-nRF52840.step build/models/S2B-
 	cp build/models/S2B-PH-SM4-TB.step build/ergogen/pcbs/S2B-PH-SM4-TB.step
 	cp build/models/HS_CPG135001S30_Choc.step build/ergogen/pcbs/HS_CPG135001S30_Choc.step
 
-route: build
+route: test
+
+test: gerber
+
+checked-board: build
 	@set -eu; pcb_dir=build/ergogen/pcbs; \
 	  tmp=$$(mktemp -d "$$pcb_dir/.route.XXXXXX"); \
 	  trap 'rm -rf "$$tmp"' EXIT; \
@@ -16,11 +20,12 @@ route: build
 		$(PYTHON) scripts/route_matrix.py "$$pcb_dir/malice.kicad_pcb" "$$tmp/malice.kicad_pcb"; \
 		kicad-cli pcb drc --exit-code-violations --format json -o build/route-drc.json "$$tmp/malice.kicad_pcb"; \
 		mv "$$tmp/malice.kicad_pcb" "$$pcb_dir/malice.kicad_pcb"
-
-test: build
-	kicad-cli pcb drc --format json -o build/drc.json build/ergogen/pcbs/malice.kicad_pcb
 	node scripts/test.js
 	$(PYTHON) scripts/key_gaps.py
+
+gerber: checked-board
+	sh scripts/export_gerbers.sh build/ergogen/pcbs/malice.kicad_pcb build/malice-gerbers.zip
+	@echo 'JLCDFM scan requires a manual upload of build/malice-gerbers.zip at https://jlcdfm.com/'
 
 build/models/HS_CPG135001S30_Choc.step: Makefile
 	mkdir -p build/models
