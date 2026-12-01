@@ -199,11 +199,9 @@ def row_junction(key: Key) -> Vec2:
     return key.cathode.offset(-7.3, -0.7)
 
 
-def row_feed_via(second_key: Key) -> Vec2:
-    """Align the west row feed with the second switch's row tap."""
-    # Give R3 more clearance from the C1 front-copper escape.
-    x = -1.19 if second_key.cathode.net == "R3" else -0.85
-    return Vec2(x, row_junction(second_key).y)
+def west_row_entry(keys: list[Key]) -> Vec2:
+    """Bring the first cathode down to the second switch's horizontal run."""
+    return Vec2(row_junction(keys[0]).x, row_junction(keys[1]).y)
 
 
 def route_row_halves(keys: list[Key], copper: Copper) -> tuple[Vec2, Vec2]:
@@ -223,14 +221,11 @@ def route_row_halves(keys: list[Key], copper: Copper) -> tuple[Vec2, Vec2]:
     ):
         junctions = {port}
         west_alpha = index == 0 and net != "R4"
-        feed_via = row_feed_via(half[1]) if west_alpha else None
-        if feed_via is not None:
-            junctions.add(feed_via)
         for key in half:
             cathode = key.cathode
             junction = row_junction(key)
-            if feed_via is not None and key is half[0]:
-                junction = Vec2(junction.x, feed_via.y)
+            if west_alpha and key is half[0]:
+                junction = west_row_entry(half)
             copper.trace(
                 net, BACK, cathode.center, cathode.offset(-0.7, -0.7), junction
             )
@@ -362,10 +357,14 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
     slope = along_thumbs.y / along_thumbs.x
     lane_spacing = 0.85
 
+    # Put the west column vias on one line, just inside the lower pad bank.
     for net, number, lane_y in zip(
         COLUMNS[:5], MCU_COLUMN_PADS[:5], (39.8, 40.65, 43.0, 43.85, 44.7), strict=True
     ):
         (pad,) = terminals(mcu, net, number)
+        via = Vec2(pad.x, 62.7)
+        copper.trace(net, BACK, pad, via)
+        copper.via(net, via)
         escape = Vec2(pad.x + 2, lane_y)
         departure = escape + (-2, 2)
         if net in ("C1", "C2"):
@@ -373,7 +372,7 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
             target = column_vias[net, "R3"]
             approach = target + (0, 2.5)
             bend = jog(escape, approach, axial_first=True)
-            copper.trace(net, FRONT, pad, departure, escape, bend, approach, target)
+            copper.trace(net, FRONT, via, departure, escape, bend, approach, target)
         else:
             # Nest the three fan-out lanes so each can turn into its thumb via
             # without crossing the next lane or the existing column links.
@@ -388,7 +387,7 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
             copper.trace(
                 net,
                 FRONT,
-                pad,
+                via,
                 departure,
                 escape,
                 shoulder,
@@ -398,34 +397,51 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
                 target,
             )
 
-    # Share the bend positions and lane spacing across both pad banks.
+    # Bring the two banks together between the R3 and R4 bridges.
     pad_numbers = dict(zip(COLUMNS, MCU_COLUMN_PADS, strict=True))
     for index, net in enumerate(BACK_COLUMN_ORDER):
         (pad,) = terminals(mcu, net, pad_numbers[net])
-        upper_bank = net in ("C6", "C7")
         offset = BACK_COLUMN_PITCH * index
-        escape = Vec2(pad.x, 46.56 if upper_bank else 62.9)
-        lead = Vec2(7, 42.2 + offset)
-        departure = Vec2(pad.x, lead.y + (lead.x - pad.x) / 2)
+        lead = Vec2(5, 42.2 + offset)
         rise = Vec2(17, lead.y)
+        around_antenna = net in ("C6", "C7")
+        if around_antenna:
+            # Turn together below the antenna, then rise outside its east edge.
+            lane_offset = (index - 3) * BACK_COLUMN_PITCH
+            lower_y = 62.4 + lane_offset
+            upright_x = 12.2 + lane_offset
+            # Keep the same perpendicular spacing through both 45° bends.
+            clip_offset = lane_offset * (2 - math.sqrt(2))
+            lower_clip = 1.2 + clip_offset
+            upper_clip = 1.2 - clip_offset
+            path = [
+                pad,
+                (pad.x, lower_y + 0.6),
+                (pad.x + 0.6, lower_y),
+                (upright_x - lower_clip, lower_y),
+                (upright_x, lower_y - lower_clip),
+                (upright_x, rise.y + upper_clip),
+                (upright_x + upper_clip, rise.y),
+            ]
+        else:
+            departure = Vec2(pad.x, lead.y + (lead.x - pad.x) / 2)
+            path = [pad, departure, lead]
         crossing = BACK_COLUMN_CROSSING + (0, offset)
         east_lane = BACK_COLUMN_EAST_LANE + (0, offset)
         # Center the bundle between the R3 and R4 bridges, then turn all
         # five lanes together to clear the right thumb switches.
-        path = [escape, departure, lead, rise, crossing, (120, crossing.y), east_lane]
+        path.extend((rise, crossing, (120, crossing.y), east_lane))
 
         thumb_link = net in RIGHT_COLUMN_TAP_Y
         target = column_vias[net, "R4" if thumb_link else "R3"]
         tap = Vec2(target.x, RIGHT_COLUMN_TAP_Y.get(net, OUTER_COLUMN_TAP_Y + offset))
-        if not upper_bank:
+        if not around_antenna:
             # Lift the three outer columns together past the C7 thumb switch.
             turn = Vec2(151, east_lane.y)
             exit_lane = Vec2(turn.x + 2 * (turn.y - tap.y), tap.y)
             path.extend((turn, exit_lane))
 
-        copper.via(net, escape)
         copper.via(net, tap)
-        copper.trace(net, FRONT, pad, escape)
         copper.trace(net, BACK, *path, tap)
         if not thumb_link:
             copper.trace(net, FRONT, tap, target)
@@ -441,36 +457,45 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
         )
         for net in ROWS
     }
-    pitch = 0.70
+    pitch = 0.80
     for index, (net, number) in enumerate(zip(ROWS[:3], ("1", "15", "2"), strict=True)):
         (pad,) = terminals(mcu, net, number)
-        lane_x = -13.33 + index * pitch
-        lane_y = 62.1 - index * pitch
-        # Nest the 45° corners with the same perpendicular clearance as the straights.
+        lane_x = -13.12 + index * pitch
+        lane_y = 46.65 - index * pitch
         clip = 0.70 + (2 - index) * pitch * (2 - math.sqrt(2))
-        via = row_feed_via(targets[net][1])
+        target = west_row_entry(targets[net])
         copper.trace(
             net,
-            FRONT,
+            BACK,
             pad,
             (pad.x, lane_y + 0.60),
             (pad.x - 0.60, lane_y),
             (lane_x + clip, lane_y),
             (lane_x, lane_y - clip),
-            (lane_x, via.y + 1),
-            (lane_x + 1, via.y),
-            via,
+            (lane_x, target.y + clip),
+            (lane_x + clip, target.y),
+            target,
         )
-        copper.via(net, via)
 
-    # Go outside the lower pad bank and antenna keepout on front copper.
-    # Change layers beyond the power escape, north of the mounting screw.
+    # Exit between the pad banks, then cross the rising column pair on front copper.
     (pad,) = terminals(mcu, "R4", "16")
-    via = Vec2(15, 61.8)
+    via = Vec2(9.7, 60.6)
     target = row_junction(targets["R4"][0])
-    copper.trace("R4", FRONT, pad, (pad.x, 66.2), (pad.x + 0.60, 66.8), (10, 66.8), via)
+    copper.trace(
+        "R4",
+        BACK,
+        pad,
+        (pad.x, 50.7),
+        (pad.x + 1, 51.7),
+        (4.5, 51.7),
+        (5.5, 52.7),
+        (5.5, 59.6),
+        (6.5, via.y),
+        via,
+    )
     copper.via("R4", via)
-    copper.trace("R4", BACK, via, jog(via, target, axial_first=True), target)
+    copper.trace("R4", FRONT, via, jog(via, target, axial_first=True), target)
+    copper.via("R4", target)
 
 
 def route_power(board: list, footprints: dict[str, list], copper: Copper) -> None:
@@ -482,7 +507,7 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     (bat_source,) = terminals(fuse, "BAT+", "2")
     (bat_mcu,) = terminals(mcu, "BAT+", "28")
     (gnd_source,) = terminals(connector, "GND", "2")
-    (gnd_top,) = terminals(mcu, "GND", "13")
+    (gnd_edge,) = terminals(mcu, "GND", "13")
     (gnd_left,) = terminals(mcu, "GND", "27")
     (gnd_right,) = terminals(mcu, "GND", "29")
 
@@ -492,30 +517,32 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     raw_corner = jog(raw_fuse, raw_source, axial_first=True)
     trace("BAT_RAW", BACK, raw_fuse, raw_corner, raw_source)
 
-    # Escape the XIAO on back copper below the antenna keepout, then
-    # follow the front copper corridor below the thumb keys to the fuse.
-    bat_via = Vec2(bat_mcu.x, 59.7)
+    # Escape between the inside pads and the antenna, then follow the
+    # lower board edge together on front copper.
+    via_x = 4.13
+    bat_via = Vec2(via_x, bat_mcu.y - 1.7)
+    gnd_via = Vec2(via_x, gnd_right.y + 1.7)
     fuse_via = bat_source + (0, 2)
-    for via in (bat_via, fuse_via):
-        copper.via("BAT+", via)
-    trace("BAT+", FRONT, bat_mcu, bat_via)
-    trace("BAT+", BACK, fuse_via, bat_source)
-
-    gnd_via = Vec2(1.60, gnd_right.y)
     connector_via = gnd_source + (0, 2.3)
-    for via in (gnd_via, connector_via):
-        copper.via("GND", via)
-    trace(
-        "GND",
-        FRONT,
-        gnd_top,
-        (gnd_top.x, 54.4775),
-        gnd_left,
-        (gnd_left.x, gnd_right.y),
-        gnd_via,
-        gnd_right,
-    )
+    for net, via in (
+        ("BAT+", bat_via),
+        ("BAT+", fuse_via),
+        ("GND", gnd_via),
+        ("GND", connector_via),
+    ):
+        copper.via(net, via)
+    trace("BAT+", BACK, bat_mcu, jog(bat_mcu, bat_via, axial_first=True), bat_via)
+    trace("GND", BACK, gnd_right, jog(gnd_right, gnd_via, axial_first=True), gnd_via)
+    trace("BAT+", BACK, fuse_via, bat_source)
     trace("GND", BACK, connector_via, gnd_source)
+
+    junction = Vec2(gnd_edge.x, gnd_left.y)
+    trace("GND", BACK, gnd_edge, junction, gnd_left)
+    trace("GND", BACK, junction, jog(junction, gnd_right, axial_first=True), gnd_right)
+
+    # Separate the two parallel front copper escapes before they reach the lower bank.
+    bat_lane = bat_via + (1.1, 2.1)
+    trace("BAT+", FRONT, bat_via, jog(bat_via, bat_lane, axial_first=True), bat_lane)
 
     # Follow the lower-left Edge.Cuts arc and the straight edge into the
     # battery area. The concentric arcs keep the pair evenly spaced.
@@ -542,13 +569,12 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     else:
         raise ValueError("Expected the straight edge below the thumb keys")
 
-    # Put both transition vias on the same radius line so the arcs start
-    # together at full spacing, directly off the vias.
+    # Start the concentric arcs on the same radius line.
     center = shoulder.center
     start_dx = 13 - center.x
     start_radius = Vec2(start_dx, -math.sqrt(shoulder.radius**2 - start_dx**2))
-    for net, mcu_via, destination, inset, split_x in (
-        ("BAT+", bat_via, fuse_via, 2.31, 84.5),
+    for net, origin, destination, inset, split_x in (
+        ("BAT+", bat_lane, fuse_via, 2.31, 84.5),
         ("GND", gnd_via, connector_via, 1.16, 87.5),
     ):
         radius = shoulder.radius + inset
@@ -557,10 +583,9 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
         mid = center + (start.lerp(end) - center).normalize(radius)
         split = Vec2(split_x, end.y + (split_x - end.x) * slope)
 
-        copper.via(net, start)
-        # Use matching 1:2 diagonals below the antenna keepout.
-        turn = Vec2(mcu_via.x, start.y - (start.x - mcu_via.x) / 2)
-        trace(net, BACK, mcu_via, turn, start)
+        # Use matching 1:2 diagonals into the shoulder arcs.
+        turn = Vec2(origin.x, start.y - (start.x - origin.x) / 2)
+        trace(net, FRONT, origin, turn, start)
         copper.arc(net, FRONT, start, mid, end, width=0.50)
         trace(
             net,
@@ -578,40 +603,44 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
     switch = footprints["Panasonic_EVQPUC02K"]
     (reset_mcu,) = terminals(mcu, "RESET", "26")
     (gnd_left,) = terminals(mcu, "GND", "27")
+    (gnd_edge,) = terminals(mcu, "GND", "13")
     # Each terminal number corresponds to two separate pads on the switch.
     reset_left, reset_right = terminals(switch, "RESET", "1", "1")
     gnd_switch_left, gnd_switch_right = terminals(switch, "GND", "2", "2")
 
-    # Route the pair on back copper, offsetting the 45° bend to maintain
+    # Route the pair on front copper, offsetting the 45° bend to maintain
     # the same centerline spacing as on the straight runs.
     width = 0.25
-    spacing = 0.8
+    spacing = 1.15
     bend_offset = spacing * (math.sqrt(2) - 1)
     reset_lane = -12.3
     ground_lane = reset_lane + spacing
-    reset_crossing = -8.9
+    reset_crossing = -9.25
     ground_crossing = reset_crossing + spacing
-    reset_bend = -3.15  # Clear the anode on the outermost alpha switch.
+    reset_bend = -3.15
     reset_corner = Vec2(reset_lane, reset_bend)
     ground_corner = Vec2(ground_lane, reset_bend + bend_offset)
     reset_turn = Vec2(reset_lane + reset_bend - reset_crossing, reset_crossing)
     ground_turn = reset_turn + (bend_offset, spacing)
 
-    reset_via = reset_mcu + (0, 1.65)
-    ground_via = gnd_left + (0, -1.65)
-    for net, pad, via in (
-        ("RESET", reset_mcu, reset_via),
-        ("GND", gnd_left, ground_via),
-    ):
-        copper.via(net, via)
-        copper.trace(net, FRONT, pad, via, width=width)
+    reset_via = reset_mcu + (0, -1.8)
+    ground_via = Vec2(-6.05, reset_via.y - spacing)
+    copper.via("RESET", reset_via)
+    copper.via("GND", ground_via)
+    copper.trace("RESET", BACK, reset_mcu, reset_via, width=width)
+    ground_tap = Vec2(gnd_edge.x, gnd_left.y)
+    ground_departure = jog(ground_tap, ground_via, axial_first=False)
+    copper.trace("GND", BACK, ground_tap, ground_departure, ground_via, width=width)
 
-    reset_exit = Vec2(reset_lane, reset_via.y - 1.2)
-    ground_exit = Vec2(ground_lane, ground_via.y - 1.2)
+    reset_exit = Vec2(reset_lane, reset_via.y - 0.6)
+    ground_exit = Vec2(ground_lane, ground_via.y - 0.6)
     reset_approach = Vec2(reset_left.x - 4, reset_crossing)
+    ground_approach = Vec2(reset_approach.x, ground_crossing)
+    copper.via("RESET", reset_approach)
+    copper.via("GND", ground_approach)
     copper.trace(
         "RESET",
-        BACK,
+        FRONT,
         reset_via,
         jog(reset_via, reset_exit, axial_first=True),
         reset_exit,
@@ -623,15 +652,16 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
     ground_branch = Vec2(gnd_switch_left.x, ground_crossing)
     copper.trace(
         "GND",
-        BACK,
+        FRONT,
         ground_via,
         jog(ground_via, ground_exit, axial_first=True),
         ground_exit,
         ground_corner,
         ground_turn,
-        ground_branch,
+        ground_approach,
         width=width,
     )
+    copper.trace("GND", BACK, ground_approach, ground_branch, width=width)
 
     # Pass between the alignment holes, outside the ground pads' 0.50 mm clearance.
     reset_switch_y = gnd_switch_left.y - 1.16

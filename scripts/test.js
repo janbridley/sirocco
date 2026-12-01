@@ -18,6 +18,12 @@ const board = fs.readFileSync("build/ergogen/pcbs/malice.kicad_pcb", "utf8");
 const footprints = board.split("(footprint \"").slice(1).map(block => {
   const type = block.split("\"")[0];
   const reference = block.match(/\(fp_text reference "([^"]+)"/)?.[1];
+  if (/\(attr smd\)/.test(block)) {
+    check(
+      /^[^"]+" \(layer "B\.Cu"\)/.test(block),
+      `${reference} must be assembled on the bottom`,
+    );
+  }
   const pads = {};
   const padNets = [];
   for (const pad of block.split("(pad \"").slice(1)) {

@@ -219,7 +219,6 @@ outlines:
       adjust.shift: [0, 0.5]
   case_cutouts_top:
     - battery_opening
-    - { what: rectangle, where: ref_mcu, size: [22.385, mcu_width+1] }
     - what: rectangle
       where: ref_battery
       size: [battery_x, battery_y+1]
@@ -245,6 +244,12 @@ outlines:
       size: [6, 5.5]
       adjust.shift: [-7, 0]
     - reset_cutout
+    - { what: rectangle, where: ref_mcu, size: [22.385, mcu_width+1] }
+    # Continue the MCU relief through the left edge for the USB-C plug.
+    - what: rectangle
+      where: ref_mcu
+      size: [5, 11]
+      adjust.shift: [-usb_reach-0.5, 0]
   case_cutouts: [case_cutouts_top, case_cutouts_bottom]
   threaded_inserts:
     - { what: circle, where: &screws /^screw_/, radius: 1.5 }

@@ -25,28 +25,29 @@ module.exports = {
     })),
   },
   body: p => {
+    // Mirror across the USB axis when mounting on the back.
     const pad = (number, x, y, angle, width, height, shape, options = "") => `
-      (pad "${number}" smd ${shape} (at ${y} ${-x} ${p.r + angle})
-        (size ${width} ${height}) (layers "F.Cu" "F.Paste" "F.Mask")
+      (pad "${number}" smd ${shape} (at ${-y} ${-x} ${p.r + angle})
+        (size ${width} ${height}) (layers "B.Cu" "B.Paste" "B.Mask")
         ${options} ${p[`P${number}`].name ? p[`P${number}`] : ""})`;
     const radius = "(roundrect_rratio 0.1)";
     const chamfer = `${radius} (chamfer_ratio 0.35) (chamfer top_left bottom_left)`;
     // Keep the supplier's centers and lengths. Narrow the 0.95 mm edge lands
     // to leave 0.41 mm between the interleaved pads on a 1.27 mm pitch.
     const edgePadWidth = 0.86;
-    // Center Seeed's STEP castellation grid on the footprint's land grid.
-    const modelOffset = "6.1114 -1.7407 0.25";
+    // Turn Seeed's STEP in plane for KiCad's back-side model transform.
+    const modelOffset = "-6.1114 1.7407 0.25";
     return `
-      (footprint "XIAO_nRF52840_Plus_SMD" (layer "F.Cu") ${p.at}
-        (fp_text reference "${p.ref}" (at 0 0) (layer "F.Fab") ${p.ref_hide}
-          (effects (font (size 1 1) (thickness 0.15))))
-        (property "LCSC" "C9900282874" (at 0 0) (layer "F.Fab")
-          (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1))))
+      (footprint "XIAO_nRF52840_Plus_SMD" (layer "B.Cu") ${p.at}
+        (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
+          (effects (font (size 1 1) (thickness 0.15)) (justify mirror)))
+        (property "LCSC" "C9900282874" (at 0 0) (layer "B.Fab")
+          (hide yes) (effects (font (size 0.6 0.6) (thickness 0.1)) (justify mirror)))
         (attr smd)
         (fp_rect (start -8.9 -10.55) (end 8.9 10.4)
-          (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+          (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
         (fp_rect (start -3.81 -12.065) (end 3.81 -5.715)
-          (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+          (stroke (width 0.1) (type solid)) (fill none) (layer "B.Fab"))
         ${
       castellatedPads.map(([x, y], i) =>
         pad(i + 1, x, y, 0, 2.032, edgePadWidth, "roundrect", radius)
@@ -54,7 +55,7 @@ module.exports = {
     }
         ${
       plusPads.map(([x, y], i) =>
-        pad(i + 15, x, y, y < 0 ? 180 : 0, 1.232, edgePadWidth, "roundrect", chamfer)
+        pad(i + 15, x, y, y < 0 ? 0 : 180, 1.232, edgePadWidth, "roundrect", chamfer)
       ).join("\n")
     }
         ${
@@ -69,10 +70,10 @@ module.exports = {
           (min_thickness 0.25)
           (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed)
             (copperpour not_allowed) (footprints allowed))
-          (polygon (pts (xy ${p.eaxy(-6.3, 7.8)}) (xy ${p.eaxy(2.7, 7.8)})
-                        (xy ${p.eaxy(2.7, 12.5)}) (xy ${p.eaxy(-6.3, 12.5)}))))
+          (polygon (pts (xy ${p.eaxy(6.3, 7.8)}) (xy ${p.eaxy(-2.7, 7.8)})
+                        (xy ${p.eaxy(-2.7, 12.5)}) (xy ${p.eaxy(6.3, 12.5)}))))
         (model "\${KIPRJMOD}/XIAO-nRF52840.step"
-          (offset (xyz ${modelOffset})) (scale (xyz 1 1 1)) (rotate (xyz -90 0 -90)))
+          (offset (xyz ${modelOffset})) (scale (xyz 1 1 1)) (rotate (xyz -90 0 90)))
       )`;
   },
 };
