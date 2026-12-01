@@ -285,11 +285,19 @@ pcbs:
           P3: C8
           P4: C9
           P5: C10
+          P12: 3V3
+          P24: SWDIO
+          P25: SWDCLK
           P13: GND
           P26: RESET
           P27: GND
           P28: BAT+
           P29: GND
+      swd_probe:
+        what: swd_probe
+        where: ref_mcu
+        adjust.shift: [-8.5725, 1.27]
+        params: { io: SWDIO, clock: SWDCLK, ground: GND, reference_voltage: 3V3 }
       switches:
         what: choc_v1_hotswap
         where: *switches

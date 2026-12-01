@@ -66,6 +66,9 @@ const controllerPins = {
   4: "C9",
   5: "C10",
   13: "GND",
+  12: "3V3",
+  24: "SWDIO",
+  25: "SWDCLK",
   26: "RESET",
   27: "GND",
   28: "BAT+",
@@ -110,6 +113,7 @@ for (const [type, pins] of [
   ["JST_S2B-PH-SM4-TB", batteryPins],
   ["Fuse_1206_3216Metric", fusePins],
   ["Panasonic_EVQPUC02K", resetPins],
+  ["SWD_Probe", { 1: "SWDIO", 2: "SWDCLK", 3: "GND", 4: "3V3" }],
 ]) {
   const { reference } = one(type);
   for (const [pad, net] of Object.entries(pins)) {

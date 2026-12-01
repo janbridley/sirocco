@@ -596,6 +596,27 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
         )
 
 
+def route_swd(footprints: dict[str, list], copper: Copper) -> None:
+    mcu = footprints[MCU]
+    probe = footprints["SWD_Probe"]
+    for net, source_number, probe_number in (
+        ("SWDIO", "24", "1"), ("SWDCLK", "25", "2"), ("GND", "27", "3"),
+    ):
+        (source,) = terminals(mcu, net, source_number)
+        (pad,) = terminals(probe, net, probe_number)
+        via = pad + (-1.6, 0)
+        copper.trace(net, BACK, source, jog(source, via, axial_first=False), via)
+        copper.via(net, via)
+        copper.trace(net, FRONT, via, pad)
+
+    (source,) = terminals(mcu, "3V3", "12")
+    (pad,) = terminals(probe, "3V3", "4")
+    via = source + (0, 1.7)
+    copper.trace("3V3", BACK, source, via)
+    copper.via("3V3", via)
+    copper.trace("3V3", FRONT, via, jog(via, pad, axial_first=False), pad)
+
+
 def route_reset(footprints: dict[str, list], copper: Copper) -> None:
     """Route the reset signal and its ground return to the reset switch."""
     mcu = footprints[MCU]
@@ -723,6 +744,7 @@ def main() -> None:
         route_mcu_rows(mcu, keys, copper)
         route_power(board, footprints, copper)
         route_reset(footprints, copper)
+        route_swd(footprints, copper)
         # Taper the top-edge pour toward SW37's ground return and bevel its tips.
         reset_x = next(children(footprints["Panasonic_EVQPUC02K"], "at"))[1]
         corners = " ".join(
