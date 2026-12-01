@@ -357,12 +357,12 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
     slope = along_thumbs.y / along_thumbs.x
     lane_spacing = 0.85
 
-    # Put the west column vias on one line, just inside the lower pad bank.
+    # Leave the west column vias in a straight line outside the module.
     for net, number, lane_y in zip(
         COLUMNS[:5], MCU_COLUMN_PADS[:5], (39.8, 40.65, 43.0, 43.85, 44.7), strict=True
     ):
         (pad,) = terminals(mcu, net, number)
-        via = Vec2(pad.x, 62.7)
+        via = Vec2(pad.x, 67.25)
         copper.trace(net, BACK, pad, via)
         copper.via(net, via)
         escape = Vec2(pad.x + 2, lane_y)
