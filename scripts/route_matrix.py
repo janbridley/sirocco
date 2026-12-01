@@ -649,7 +649,8 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
         reset_approach,
         width=width,
     )
-    ground_branch = Vec2(gnd_switch_left.x, ground_crossing)
+    # Keep the bottom-side return at a fixed offset from the locating holes.
+    ground_branch = gnd_switch_left + (0, 1.95)
     copper.trace(
         "GND",
         FRONT,
@@ -661,7 +662,14 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
         ground_approach,
         width=width,
     )
-    copper.trace("GND", BACK, ground_approach, ground_branch, width=width)
+    copper.trace(
+        "GND",
+        BACK,
+        ground_approach,
+        jog(ground_approach, ground_branch, axial_first=False),
+        ground_branch,
+        width=width,
+    )
 
     # Pass between the alignment holes, outside the ground pads' 0.50 mm clearance.
     reset_switch_y = gnd_switch_left.y - 1.16
@@ -682,7 +690,7 @@ def route_reset(footprints: dict[str, list], copper: Copper) -> None:
         BACK,
         gnd_switch_left,
         ground_branch,
-        (gnd_switch_right.x, ground_crossing),
+        (gnd_switch_right.x, ground_branch.y),
         gnd_switch_right,
         width=width,
     )
