@@ -173,7 +173,7 @@ outlines:
       size: [mbk_width, mbk_height]
   key_walls:
     - what: rectangle
-      where: [["meta.zone.name ~ /^r[123]$/", -wide], /r4_flex_thumb$/]
+      where: [["meta.zone.name ~ /^r[1234]$/", -wide]]
       size: wall_width
     - { what: rectangle, where: wide, size: [wide_wall, wall_width] }
     # Support the 4.5 mm heads without moving the PCB holes or crowding the front caps.
