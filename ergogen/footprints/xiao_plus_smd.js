@@ -36,6 +36,9 @@ module.exports = {
     const edgePadWidth = 0.86;
     // Turn Seeed's STEP in plane for KiCad's back-side model transform.
     const modelOffset = "-6.1114 1.7407 0.25";
+    // Reserve copper clearance beyond the Plus antenna on both layers.
+    // Stop short of the two castellated banks.
+    const antennaKeepout = [[6.3, 7.25], [-2.7, 7.25], [-2.7, 13.1], [6.3, 13.1]];
     return `
       (footprint "XIAO_nRF52840_Plus_SMD" (layer "B.Cu") ${p.at}
         (fp_text reference "${p.ref}" (at 0 0) (layer "B.Fab") ${p.ref_hide}
@@ -74,8 +77,7 @@ module.exports = {
           (min_thickness 0.25)
           (keepout (tracks not_allowed) (vias not_allowed) (pads not_allowed)
             (copperpour not_allowed) (footprints allowed))
-          (polygon (pts (xy ${p.eaxy(6.3, 7.8)}) (xy ${p.eaxy(-2.7, 7.8)})
-                        (xy ${p.eaxy(-2.7, 12.5)}) (xy ${p.eaxy(6.3, 12.5)}))))
+          (polygon (pts ${antennaKeepout.map(([x, y]) => `(xy ${p.eaxy(x, y)})`).join(" ")})))
         (model "\${KIPRJMOD}/XIAO-nRF52840.step"
           (offset (xyz ${modelOffset})) (scale (xyz 1 1 1)) (rotate (xyz -90 0 90)))
       )`;

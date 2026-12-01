@@ -409,7 +409,7 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
             # Turn together below the antenna, then rise outside its east edge.
             lane_offset = (index - 3) * BACK_COLUMN_PITCH
             lower_y = 62.4 + lane_offset
-            upright_x = 12.2 + lane_offset
+            upright_x = 12.4 + lane_offset
             # Keep the same perpendicular spacing through both 45° bends.
             clip_offset = lane_offset * (2 - math.sqrt(2))
             lower_clip = 1.2 + clip_offset
@@ -477,20 +477,19 @@ def route_mcu_rows(mcu: list, keys: list[Key], copper: Copper) -> None:
             target,
         )
 
-    # Exit between the pad banks, then cross the rising column pair on front copper.
+    # Follow the top and outboard edges of the antenna keepout on back copper.
+    # Switch layers below the keepout to cross the rising column pair.
     (pad,) = terminals(mcu, "R4", "16")
-    via = Vec2(9.7, 60.6)
+    via = Vec2(11.55, 60.6)
     target = row_junction(targets["R4"][0])
     copper.trace(
         "R4",
         BACK,
         pad,
-        (pad.x, 50.7),
-        (pad.x + 1, 51.7),
-        (4.5, 51.7),
-        (5.5, 52.7),
-        (5.5, 59.6),
-        (6.5, via.y),
+        (pad.x, 49.4),
+        (pad.x + 0.6, 50.0),
+        (11.2, 50.0),
+        (via.x, 50.35),
         via,
     )
     copper.via("R4", via)
@@ -519,7 +518,7 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
 
     # Escape between the inside pads and the antenna, then follow the
     # lower board edge together on front copper.
-    via_x = 4.13
+    via_x = 3.90
     bat_via = Vec2(via_x, bat_mcu.y - 1.7)
     gnd_via = Vec2(via_x, gnd_right.y + 1.7)
     fuse_via = bat_source + (0, 2)
@@ -541,7 +540,7 @@ def route_power(board: list, footprints: dict[str, list], copper: Copper) -> Non
     trace("GND", BACK, junction, jog(junction, gnd_right, axial_first=True), gnd_right)
 
     # Separate the two parallel front copper escapes before they reach the lower bank.
-    bat_lane = bat_via + (1.1, 2.1)
+    bat_lane = bat_via + (1.08, 2.1)
     trace("BAT+", FRONT, bat_via, jog(bat_via, bat_lane, axial_first=True), bat_lane)
 
     # Follow the lower-left Edge.Cuts arc and the straight edge into the
