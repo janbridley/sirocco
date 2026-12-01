@@ -18,11 +18,12 @@ THUMB_COLUMNS = {"C3", "C4", "C5", "C6", "C7", "C8"}
 MCU_COLUMN_PADS = ("11", "23", "10", "22", "9", "21", "8", "3", "4", "5")
 BACK_COLUMN_ORDER = ("C8", "C9", "C10", "C6", "C7")
 BACK_COLUMN_PITCH = 0.70
-BACK_COLUMN_CROSSING = Vec2(79, 51.75)
+BACK_COLUMN_CROSSING = Vec2(79, 55.70)
+BACK_COLUMN_EAST_LANE = Vec2(128.3, 51.55)
 OUTER_COLUMN_TAP_Y = 47.35
 RIGHT_COLUMN_TAP_Y = {
-    "C6": BACK_COLUMN_CROSSING.y + 3 * BACK_COLUMN_PITCH,
-    "C7": BACK_COLUMN_CROSSING.y + 4 * BACK_COLUMN_PITCH,
+    "C6": BACK_COLUMN_EAST_LANE.y + 3 * BACK_COLUMN_PITCH,
+    "C7": BACK_COLUMN_EAST_LANE.y + 4 * BACK_COLUMN_PITCH,
     "C8": OUTER_COLUMN_TAP_Y,
 }
 
@@ -393,16 +394,19 @@ def route_mcu_columns(mcu: list, keys: list[Key], copper: Copper) -> None:
         escape = Vec2(pad.x, 46.4 if upper_bank else 62.9)
         lead = Vec2(7, 42.2 + offset)
         departure = Vec2(pad.x, lead.y + (lead.x - pad.x) / 2)
-        rise = Vec2(27.5, lead.y)
+        rise = Vec2(17, lead.y)
         crossing = BACK_COLUMN_CROSSING + (0, offset)
-        path = [escape, departure, lead, rise, crossing]
+        east_lane = BACK_COLUMN_EAST_LANE + (0, offset)
+        # Center the bundle between the R3 and R4 bridges, then turn all
+        # five lanes together to clear the right thumb switches.
+        path = [escape, departure, lead, rise, crossing, (120, crossing.y), east_lane]
 
         thumb_link = net in RIGHT_COLUMN_TAP_Y
         target = column_vias[net, "R4" if thumb_link else "R3"]
         tap = Vec2(target.x, RIGHT_COLUMN_TAP_Y.get(net, OUTER_COLUMN_TAP_Y + offset))
         if not upper_bank:
             # Lift the three outer columns together past the C7 thumb switch.
-            turn = Vec2(151, crossing.y)
+            turn = Vec2(151, east_lane.y)
             exit_lane = Vec2(turn.x + 2 * (turn.y - tap.y), tap.y)
             path.extend((turn, exit_lane))
 
