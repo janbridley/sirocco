@@ -723,6 +723,22 @@ def main() -> None:
         route_mcu_rows(mcu, keys, copper)
         route_power(board, footprints, copper)
         route_reset(footprints, copper)
+        # Taper the top-edge pour toward SW37's ground return and bevel its tips.
+        reset_x = next(children(footprints["Panasonic_EVQPUC02K"], "at"))[1]
+        corners = " ".join(
+            f"(xy {reset_x + x:.6f} {y})"
+            for x, y in (
+                (-46, -12.0), (46, -12.0), (46, -10.8),
+                (9.5, -1.0), (-9.5, -1.0), (-46, -10.8),
+            )
+        )
+        copper.entries.append(
+            f'(zone (net {copper.net_ids["GND"]}) (net_name "GND") (layer "B.Cu") '
+            '(name "Reset ground pour") (hatch edge 0.5) '
+            '(connect_pads (clearance 0.5)) (min_thickness 0.25) '
+            '(fill yes (thermal_gap 0.5) (thermal_bridge_width 0.35) (island_removal_mode 0)) '
+            f'(polygon (pts {corners})))'
+        )
     except (KeyError, StopIteration, ValueError) as exc:
         parser.error(str(exc) or "Incomplete footprint or outline data")
     # Append tracks and vias to leave the generated footprints and outline intact.

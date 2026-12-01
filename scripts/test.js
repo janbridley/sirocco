@@ -14,7 +14,9 @@ check(
 );
 console.log("KiCad DRC passed with zero violations and zero unconnected items");
 
-const board = fs.readFileSync("build/ergogen/pcbs/malice.kicad_pcb", "utf8");
+const boardPath = process.argv[2];
+check(boardPath, "Pass the routed Ergogen board path, or run make test");
+const board = fs.readFileSync(boardPath, "utf8");
 const footprints = board.split("(footprint \"").slice(1).map(block => {
   const type = block.split("\"")[0];
   const reference = block.match(/\(fp_text reference "([^"]+)"/)?.[1];
