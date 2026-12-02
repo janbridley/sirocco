@@ -1,4 +1,9 @@
 // Kailh PG1350 and CPG135001S30, viewed from the top of the PCB.
+// Dual mount: the socket's contact holes are plated and tied to its lands, so a build
+// can either solder a CPG135001S30 socket to the lands or solder Choc V1 pins into the
+// 3.0 mm holes. The rings are tented and reach the lands under mask, which keeps reflow
+// solder on the land from wicking into the barrel. Contact and land positions were
+// checked against marbastlib's SW_choc_v1_HS_CPG135001S30_1u (same plated-hole scheme)
 module.exports = {
   params: {
     designator: "SW",
@@ -13,6 +18,17 @@ module.exports = {
     const hole = (x, y, diameter) => `
       (pad "" np_thru_hole circle ${at(x, y)} (size ${diameter} ${diameter})
         (drill ${diameter}) (layers "*.Cu" "*.Mask"))`;
+    // A tented 3.0 mm plated contact hole (0.25 mm ring, JLCPCB's recommendation)
+    // plus a mask-covered copper neck from x = neck[0] to neck[1] that reaches its
+    // socket land.
+    const contact = (number, x, y, neck, net) => {
+      const [from, to] = neck;
+      return `
+      (pad "${number}" thru_hole circle ${at(x, y)} (size 3.5 3.5) (drill 3)
+        (layers "*.Cu") ${net})
+      (pad "${number}" smd rect ${at((from + to) / 2, y)} (size ${to - from} 2.6)
+        (layers "B.Cu") ${net})`;
+    };
     const land = (number, x, y, width, net) => `
       (pad "${number}" smd rect ${at(x, y)} (size ${width} 2.6)
         (layers "B.Cu" "B.Paste" "B.Mask") ${net})`;
@@ -48,8 +64,8 @@ module.exports = {
         ${hole(0, 0, 3.4)}
         ${hole(-5.5, 0, 1.9)}
         ${hole(5.5, 0, 1.9)}
-        ${hole(0, -5.95, 3)}
-        ${hole(5, -3.75, 3)}
+        ${contact(2, 0, -5.95, [-2.4, -1.4], p.to)}
+        ${contact(1, 5, -3.75, [6.4, 7.4], p.from)}
         ${land(1, 8.175, -3.75, 2.4, p.from)}
         ${land(2, -3.275, -5.95, 2.6, p.to)}
         (model "\${KIPRJMOD}/HS_CPG135001S30_Choc.step"

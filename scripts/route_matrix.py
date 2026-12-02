@@ -45,6 +45,8 @@ class Pad:
     center: Vec2
     footprint_rotation: float  # KiCad angle, in degrees
     net: str
+    kind: str = ""  # KiCad pad type: smd, thru_hole or np_thru_hole
+    paste: bool = False  # SMD land with a paste aperture, i.e. machine-placed
 
     def offset(self, x: float, y: float) -> Vec2:
         """Apply a footprint-local offset from the pad center."""
@@ -74,7 +76,9 @@ def footprint_pads(footprint: list) -> Iterator[tuple[str, Pad]]:
             continue
         dx, dy = next(children(pad, "at"))[1:3]
         center = origin + Vec2(dx, dy).rotate_deg(-rotation)
-        yield pad[1], Pad(center, rotation, net[-1])
+        layers = next(children(pad, "layers"), [])
+        paste = any(str(layer).endswith(".Paste") for layer in layers[1:])
+        yield pad[1], Pad(center, rotation, net[-1], str(pad[2]), paste)
 
 
 def read_keys(board: list) -> list[Key]:
@@ -85,11 +89,15 @@ def read_keys(board: list) -> list[Key]:
         group = groups.get(footprint[1])
         if group is None:
             continue
-        pads = {
-            number: pad
-            for number, pad in footprint_pads(footprint)
-            if number in ("1", "2")
-        }
+        pads = {}
+        for number, pad in footprint_pads(footprint):
+            if number not in ("1", "2"):
+                continue
+            # Dual-mount keys carry a plated pin hole and a copper neck under
+            # the land's number. Route from the pasted land, which is what the
+            # assembler solders the socket to.
+            if number not in pads or (pad.paste and not pads[number].paste):
+                pads[number] = pad
         if pads.keys() != {"1", "2"} or pads["2"].net in group:
             raise ValueError(f"Invalid or duplicate pads on {footprint[1]}")
         group[pads["2"].net] = pads
@@ -234,10 +242,20 @@ def route_row_halves(keys: list[Key], entry: Vec2, copper: Copper) -> tuple[Vec2
     return left_port, right_port
 
 
-def route_front_bridge(copper, net, port, right, crossing, lane) -> None:
+def route_front_bridge(copper, net, port, right, crossing, lane, ring=None) -> None:
     left = port + ((4.5 if net == "R1" else 5.6), 1.5)
     bridge = copper.path(net, BACK, port).jog_to(left, first="diagonal").via()
     path = [left, Vec2(left.x, crossing), Vec2(lane, crossing)]
+    if ring is not None:
+        # A plated contact ring and the center drill leave 0.17 mm too little
+        # for a straight lane between them, so step west past the ring.
+        step, reach = 0.35, 2.55
+        path += [
+            Vec2(lane, ring.y + reach + step),
+            Vec2(lane - step, ring.y + reach),
+            Vec2(lane - step, ring.y - reach),
+            Vec2(lane, ring.y - reach - step),
+        ]
     if lane != right.x:
         path.append(Vec2(lane, right.y))
     path.append(right)
@@ -275,7 +293,13 @@ def route_rows(edges, rows, entries, copper: Copper) -> None:
     # R1 passes inside the mirrored socket drills. R2 crosses over R3.
     route_front_bridge(copper, "R1", left, right, min(cutout) - 2, right.x - 12.5)
     left, right = ports["R2"]
-    route_front_bridge(copper, "R2", left, right, max(cutout) + 1.2, right.x)
+    # Between the crossing and its via, the east lane threads the center drill
+    # and contact ring of the R3 row's first east key.
+    r3 = rows["R3"]
+    ring = r3[len(r3) // 2].column.offset(-3.175, 0)
+    if not right.y < ring.y < max(cutout) + 1.2:
+        raise ValueError("Expected the R2 lane to pass an R3 contact ring")
+    route_front_bridge(copper, "R2", left, right, max(cutout) + 1.2, right.x, ring)
 
     # R4 stays ahead of the connector and fuse. Place R3 opposite R4
     # across the center of the back-copper column bundle.
@@ -512,7 +536,18 @@ def route_reset(mcu: Part, switch: Part, junction: Vec2, copper: Copper) -> None
         (ground, ground_points),
     ):
         exit_point = Vec2(bend.x, path.at.y - 0.6)
-        path.jog_to(exit_point, first="axial").to(bend, exit_turn, target).via()
+        points = [bend, exit_turn]
+        if path is ground:
+            # The top-row contact rings reach 0.2 mm below the old drills, so
+            # the long rear run drops clear of them and rises back before the
+            # via it shares with RESET.
+            points += [
+                exit_turn + (0.3, -0.3),
+                Vec2(target.x - 1.0, target.y - 0.3),
+                Vec2(target.x - 0.7, target.y),
+            ]
+        points.append(target)
+        path.jog_to(exit_point, first="axial").to(*points).via()
 
     # Pass between the rear locating hole and the center mounting hole.
     ground_branch = gnd_switch_left + (0, 1.50)
