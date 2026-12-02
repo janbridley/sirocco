@@ -6,6 +6,12 @@ by the [heatwave](https://github.com/dohn-joh/heatwave) keyboard layout, we use 
 uniform -3.5° splay to improve typing comfort. The spacing between the keyboard halves
 is configurable in `ergogen`, and defaults to 24.25mm.
 
+## Renders
+
+**PCB:**
+
+![PCB render](doc/static/frontside-e3e120fa.png)
+
 ## Build and Test
 
 Rather than directly storing PCB and routing data, this repo programatically generates
